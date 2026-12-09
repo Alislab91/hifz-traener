@@ -103,17 +103,20 @@ dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:
 /* siden ruller inde i body: så skjuler/viser Chrome ikke sin værktøjslinje, og knapperne nederst hopper ikke */
 html{height:100%;overflow:hidden}
 body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none}
+.mode{display:flex;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.mode button{flex:1;border:0;border-radius:0;height:34px;font-size:15px}.mode button[aria-pressed=true]{background:var(--acc);color:#fff}
 </style>
 </head>
 <body>
 <div class="wrap">
 
+<div class="mode" role="group" aria-label="Øvelse"><button id="mHifz" aria-pressed="true">Hifz (udenad)</button><button id="mTaj" aria-pressed="false">Tajweed</button></div>
 <div class="bar">
   <label class="f"><select id="juz" aria-label="Juz"><option value="">Vælg juz</option></select></label>
   <label class="f"><select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select></label>
   <label class="f"><select id="from" aria-label="Vers"><option value="1">1</option></select></label>
   <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
-  <button id="tjB" aria-pressed="false" class="tjb">Tajwid</button>
+  <button id="tjB" aria-pressed="false" class="tjb">Tajweed</button>
   <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
   <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
 </div>
@@ -142,8 +145,8 @@ body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-beh
 
 <div class="note">
   <p><b>Mikrofon:</b> tryk “Start” nederst og tillad mikrofonen. På iPhone skal Siri eller diktering være slået til (Indstillinger › Generelt › Tastatur › Slå diktering til). En ekstern mikrofon (AirPods, headset) bruges automatisk, når den er tilsluttet.</p>
-  <p>Appen tjekker kun ordene, ikke tajwid, udtale eller makharij. Talegenkendelse er lavet til almindelig tale, så langsom, tydelig recitation virker bedst, og enkelte ord kan blive markeret forkert selvom du sagde dem rigtigt.</p>
-  <p>Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwid-markering fra @quran.ws/tajwid-annotations (CC BY 4.0); farverne er vejledende.</p>
+  <p>Appen tjekker kun ordene, ikke tajweed, udtale (det gør Tajweed-delen) eller makharij. Talegenkendelse er lavet til almindelig tale, så langsom, tydelig recitation virker bedst, og enkelte ord kan blive markeret forkert selvom du sagde dem rigtigt.</p>
+  <p>Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajweed-markering fra @quran.ws/tajwid-annotations (CC BY 4.0); farverne er vejledende.</p>
 </div>
 </dialog>
 <h2>Fejl</h2>
@@ -355,7 +358,7 @@ $('text').addEventListener('click',e=>{const el=e.target.closest('.w');if(!el)re
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,sess='',lastErr='',gen=0;
 function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg?esc(msg):'')}
 if(SR){$('mic').hidden=false;$('inpLbl').hidden=true;$('inp').hidden=true}
-$('infoB').onclick=()=>$('info').showModal();$('infoX').onclick=()=>$('info').close();$('info').onclick=e=>{if(e.target===$('info'))$('info').close()};
+$('infoB').onclick=()=>$('info').showModal();$('mTaj').onclick=()=>{try{const si=+$('sura').value,f=+$('from').value||1;let c=0;for(let i=0;i<si;i++)c+=Q[i][2].length;const o=JSON.parse(localStorage.getItem('tajwid')||'{}');o.id=c+f;localStorage.setItem('tajwid',JSON.stringify(o))}catch(e){}location.href='tajwid/'};$('infoX').onclick=()=>$('info').close();$('info').onclick=e=>{if(e.target===$('info'))$('info').close()};
 function flush(){const t=tokens(sess||partial);if(t.length){commit=track(t,commit)}sess='';partial='';$('live').textContent='';later()}
 function kill(){gen++;const o=sr;sr=null;if(o){o.onstart=o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}}
 function startSR(){
