@@ -151,7 +151,9 @@ function norm(s){
    .replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ء/g,'')
    .replace(/[^ء-ي]/g,'');
 }
-const skel=s=>s.replace(/ا/g,'');
+// alif fjernes, undtagen til sidst i ordet (tanwin-fatha: وَسَطًا ≠ وَسَطٌ)
+const skel=s=>s.replace(/ا(?!$)/g,'');
+const endA=(a,b)=>/ا$/.test(a)!==/ا$/.test(b);
 function lev(a,b){
   if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
   let p=Array.from({length:n+1},(_,j)=>j),c=new Array(n+1);
@@ -161,6 +163,7 @@ function lev(a,b){
 function same(e,r){
   if(e.n===r)return true;
   const a=e.s,b=skel(r);if(a===b)return true;
+  if(endA(e.n,r))return false;
   const L=Math.max(a.length,b.length);if(L<=2)return false;
   return lev(a,b)/L<=(L<=4?0.2:L<=6?0.2:0.3);
 }
@@ -170,6 +173,7 @@ const phon=s=>s.replace(/[ظذثصطقحعغء]/g,c=>PH[c]);
 // lempelig sammenligning, bruges kun for det ord man forventes at sige nu
 function near(e,r){
   if(same(e,r))return true;
+  if(endA(e.n,r))return false;
   const a=e.k||(e.k=phon(e.s)),b=phon(skel(r));if(a===b)return true;
   if((/^[وف]/.test(a)&&a.slice(1)===b)||(/^[وف]/.test(b)&&b.slice(1)===a))return false; // manglende/ekstra و eller ف er en rigtig fejl
   const L=Math.max(a.length,b.length);if(L<=2)return false;
