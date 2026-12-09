@@ -164,6 +164,17 @@ function same(e,r){
   const L=Math.max(a.length,b.length);if(L<=2)return false;
   return lev(a,b)/L<=(L<=4?0.2:L<=6?0.2:0.3);
 }
+// lydnøgle: bogstaver som talegenkendelsen ofte forveksler, slås sammen
+const PH={'ظ':'ض','ذ':'ز','ث':'س','ص':'س','ط':'ت','ق':'ك','ح':'ه','ع':'','غ':'خ','ء':''};
+const phon=s=>s.replace(/[ظذثصطقحعغء]/g,c=>PH[c]);
+// lempelig sammenligning, bruges kun for det ord man forventes at sige nu
+function near(e,r){
+  if(same(e,r))return true;
+  const a=e.k||(e.k=phon(e.s)),b=phon(skel(r));if(a===b)return true;
+  if((/^[وف]/.test(a)&&a.slice(1)===b)||(/^[وف]/.test(b)&&b.slice(1)===a))return false; // manglende/ekstra و eller ف er en rigtig fejl
+  const L=Math.max(a.length,b.length);if(L<=2)return false;
+  return lev(a,b)/L<=(L<=4?0.34:0.38);
+}
 function tokens(t){
   const out=norm2(t);
   // "يا أيها" -> ét ord som i Uthmani-teksten
@@ -228,9 +239,15 @@ function align(rec,w0){
 function track(rec){
   const N=words.length,st=new Array(N).fill('p'),heard=new Array(N).fill('');let p=0;
   const m=(i,j)=>i>=0&&i<N&&j<rec.length&&same(words[i],rec[j]);
+  const mn=(i,j)=>i>=0&&i<N&&j<rec.length&&near(words[i],rec[j]);
+  const cat=(i,j)=>i+1<N&&j<rec.length&&same({n:words[i].n+words[i+1].n,s:words[i].s+words[i+1].s},rec[j]);
+  const cat2=(i,j)=>i<N&&j+1<rec.length&&same(words[i],rec[j]+rec[j+1]);
   for(let j=0;j<rec.length&&p<=N;j++){
     const r=rec[j],has2=j+1<rec.length;
     if(p<N&&m(p,j)){st[p]='ok';p++;continue}
+    if(p<N&&cat(p,j)){st[p]=st[p+1]='ok';p+=2;continue}          // to ord hørt som ét
+    if(p<N&&cat2(p,j)){st[p]='ok';p++;j++;continue}              // ét ord hørt som to
+    if(p<N&&mn(p,j)&&(!has2||mn(p+1,j+1)||m(p+1,j+1)||p+1>=N)){st[p]='ok';p++;continue} // næsten rigtigt + næste passer
     // gentagelse: hop tilbage til et tidligere ord (to ord i træk skal passe, eller sidste ord)
     let back=-1;
     for(let b=p-1;b>=Math.max(0,p-60);b--){if(m(b,j)&&(has2?m(b+1,j+1):b>=p-12)){back=b;break}}
