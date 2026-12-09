@@ -100,6 +100,9 @@ dialog#info::backdrop{background:rgb(0 0 0/.35)}dialog#info h3{margin:0 0 8px}di
 dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:0}
 .stats.bottom{margin:16px 0 8px;justify-content:center}
 .pager.bot{margin:6px 0 0;justify-content:center;gap:12px}
+/* siden ruller inde i body: så skjuler/viser Chrome ikke sin værktøjslinje, og knapperne nederst hopper ikke */
+html{height:100%;overflow:hidden}
+body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none}
 </style>
 </head>
 <body>

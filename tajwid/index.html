@@ -124,6 +124,9 @@ dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:
 .dock #mic{flex:2 1 0;max-width:220px}
 button.rec{background:var(--bad)!important;border-color:var(--bad)!important;color:#fff!important}
 @media(max-width:600px){.bar>button#infoB{grid-column:span 1}}
+/* siden ruller inde i body: så skjuler/viser Chrome ikke sin værktøjslinje, og knapperne nederst hopper ikke */
+html{height:100%;overflow:hidden}
+body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none}
 </style>
 </head>
 <body>
