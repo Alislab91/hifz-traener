@@ -368,13 +368,19 @@ async function analyse(audio) {
     }
     times.push(endT);
     const ref = Tajwid.recited(await refOf(id), heard);
-    const out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
-    RES[id] = { out, heard, ref };
+    let out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
+    // ord der én gang er læst rigtigt, forbliver grønne; kun de fejlede ord bedømmes igen
+    const passed = new Set(RES[id] ? RES[id].passed : []);
+    const okNow = {}; out.forEach(x => { okNow[x.index] = (okNow[x.index] ?? true) && x.ok; });
+    out = out.map(x => passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x);
+    for (const k in okNow) if (okNow[k]) passed.add(+k);
+    RES[id] = { out, heard, ref, passed: [...passed] };
     sel = -1; render();
-    const bad = out.filter(x => !x.ok).length;
-    st(bad ? `${bad} ord med bemærkninger. Tryk på et ord for at se hvorfor.` : 'Flot! Ingen bemærkninger.');
-    if (bad && out.some(x => x.notes.some(n => n.severity === 'jali'))) beep();
-    return !bad;
+    const total = (await refOf(id)).w.length;
+    const left = [...Array(total).keys()].filter(k => !passed.has(k)).length;
+    st(left ? `${left} ord mangler stadig. Recitér verset igen, så bliver de grønne, når du læser dem rigtigt.` : 'Flot! Hele verset er rigtigt.');
+    if (left && out.some(x => x.notes.some(n => n.severity === 'jali'))) beep();
+    return !left;
   } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); return false; }
   finally { busy = false; $('mic').disabled = false; }
 }
