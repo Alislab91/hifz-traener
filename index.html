@@ -2,6 +2,8 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hifz">
@@ -18,11 +20,11 @@ PICTURE: selve teksten, stort og højre-til-venstre, med farvede ord.
 COLOUR and TYPE: hvidt papir og sort blæk, dyb petroleum som accent, rød for fejl, okker for spring; Amiri Quran + Figtree.
 LAYOUT: smal kontrolbjælke, siden i midten, fejl-liste under; én kolonne på telefon.
 */
-:root{color-scheme:light dark;
---bg:light-dark(#f4f5f2,#101413);--page:light-dark(#ffffff,#182020);--ink:light-dark(#151a19,#e8eeec);--mute:light-dark(#66706d,#93a19d);
+:root{color-scheme:light;
+--bg:#ffffff;--page:light-dark(#ffffff,#182020);--ink:light-dark(#151a19,#e8eeec);--mute:light-dark(#66706d,#93a19d);
 --line:light-dark(#dde2df,#2a3533);--acc:light-dark(#0b5d5a,#4fc2b8);--ok:light-dark(#0b6b4f,#5fd3a4);--bad:light-dark(#c0362c,#ff7b6e);--skip:light-dark(#a86a00,#f2b544);
 --badbg:light-dark(#fde8e5,#3a1d1a);--skipbg:light-dark(#fff3d6,#3a2d10)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:900px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 48px}
@@ -65,7 +67,7 @@ button[hidden]{display:none}
 body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px;color:var(--mute)}.pager button{height:40px}.pager button:disabled{opacity:.35}
 .sh{text-align:center;font-size:.85em;color:var(--acc);border:1px solid var(--line);border-radius:10px;margin:8px 0;line-height:1.8}
-.ay{font-size:.75em;color:var(--acc);margin:0 2px}
+.ay{font-size:.75em;color:#000;margin:0 2px}
 @media(max-width:600px){.page{padding:10px 8px;border-radius:12px}.shead{margin-bottom:4px;padding-bottom:4px}.shead .ar{font-size:22px}.stats{gap:8px;font-size:12px}.stats b{font-size:14px}.pager{margin-bottom:0}}
 .rec{margin-top:16px;display:grid;gap:10px}
 [hidden]{display:none!important}
