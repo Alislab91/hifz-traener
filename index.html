@@ -222,16 +222,31 @@ function align(rec,w0){
   return {st,heard,ri};
 }
 
+// Følger reciteren ord for ord. Hopper man tilbage (gentager fra et tidligere ord),
+// nulstilles ordene efter springet, så man kan læse videre derfra.
+function track(rec){
+  const N=words.length,st=new Array(N).fill('p'),heard=new Array(N).fill('');let p=0;
+  const m=(i,j)=>i>=0&&i<N&&j<rec.length&&same(words[i],rec[j]);
+  for(let j=0;j<rec.length&&p<=N;j++){
+    const r=rec[j],has2=j+1<rec.length;
+    if(p<N&&m(p,j)){st[p]='ok';p++;continue}
+    // gentagelse: hop tilbage til et tidligere ord (to ord i træk skal passe, eller sidste ord)
+    let back=-1;
+    for(let b=p-1;b>=Math.max(0,p-60);b--){if(m(b,j)&&(has2?m(b+1,j+1):b>=p-12)){back=b;break}}
+    if(back>=0){for(let x=back;x<p;x++){st[x]='p';heard[x]=''}st[back]='ok';p=back+1;continue}
+    if(p>=N)continue;
+    // overspring: et af de næste ord passer (to i træk, eller sidste ord og kort spring)
+    let fw=-1;for(let k=1;k<=6&&p+k<N;k++){if(m(p+k,j)&&(has2?m(p+k+1,j+1):k<=2)){fw=k;break}}
+    if(fw>0){for(let x=p;x<p+fw;x++)st[x]='sk';st[p+fw]='ok';p+=fw+1;continue}
+    // ekstra ord (støj): næste ord passer med det forventede
+    if(has2&&m(p,j+1))continue;
+    if(!has2)continue; // vent på næste ord før vi dømmer
+    st[p]='bad';heard[p]=r;p++}
+  return {st,heard}}
 function render(){
   pending=false;if(!words.length)return;
   const rec=tokens((finalTxt+' '+partial+' '+$('inp').value).trim());
-  if(rec.length<commit.r)commit={w:0,r:0,st:[],heard:[]};
-  const blank=()=>({st:new Array(words.length-commit.w).fill('p'),heard:[],ri:[]});
-  let sub=rec.slice(commit.r),A=sub.length?align(sub,commit.w):blank();
-  if(sub.length>120){let k=-1;for(let x=A.st.length-1;x>=0;x--)if(A.ri[x]>=0&&A.ri[x]<sub.length-40){k=x;break}
-    if(k>20){commit={w:commit.w+k+1,r:commit.r+A.ri[k]+1,st:commit.st.concat(A.st.slice(0,k+1)),heard:commit.heard.concat(A.heard.slice(0,k+1))};
-      sub=rec.slice(commit.r);A=sub.length?align(sub,commit.w):blank()}}
-  const st=commit.st.concat(A.st),heard=commit.heard.concat(A.heard);
+  const {st,heard}=track(rec);
   let last=-1;st.forEach((s,i)=>{if(s!=='p')last=i});
   let c={ok:0,bad:0,sk:0,p:0};const errs=[];
   const cur=Math.min(last+1,words.length-1),cp=words[cur].pg;if(cp!==lastCur){lastCur=cp;view=cp}
