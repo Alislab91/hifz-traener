@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:'DigitalKhatt';src:url(fonts/digitalkhatt.otf) format('opentype');font-display:swap}
 /*
 VOICE: rolig, respektfuld, præcis; et øveværktøj, ikke en plakat.
 IDEA: en mushaf-side der fyldes ud ord for ord, mens man reciterer udenad.
@@ -42,7 +43,7 @@ button[hidden]{display:none}
 .shead .ar{font:28px/1.2 "Amiri Quran",serif}
 .stats{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
 .stats b{font-size:18px;color:var(--ink)}
-#text{direction:rtl;text-align:justify;text-align-last:center;font:min(calc((100vw - 34px) / 24),30px)/1.8 "Amiri Quran","Amiri",serif;min-height:120px;word-spacing:1px}
+#text{direction:rtl;text-align:justify;text-align-last:center;font:min(calc((100vw - 22px) / 17),34px)/1.9 "DigitalKhatt","Amiri Quran",serif;min-height:120px;word-spacing:1px}
 .w{padding:0 1px;border-radius:6px;transition:color .25s,background .25s}
 .w.p{color:var(--ink)}
 .hide .w.p{color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat;opacity:1;user-select:none}
@@ -84,20 +85,23 @@ h2{font-size:20px;margin:28px 0 8px}
 .note{font-size:14px;color:var(--mute);border-inline-start:3px solid var(--line);padding:4px 12px;margin-top:22px}
 .note p{margin:6px 0}
 #load{color:var(--mute);font-size:15px}
-@media(max-width:600px){.bar>*{flex:1 1 140px}select{max-width:none;width:100%}.seg{width:100%}.seg button{flex:1}}
+@media(max-width:600px){.wrap{padding:8px 6px 0}h1{font-size:18px;margin:0 0 6px}.bar{display:grid;grid-template-columns:1fr 1.4fr 64px;gap:6px;margin-bottom:6px}
+label.f{font-size:11px;gap:2px}select,input[type=number]{height:36px;font-size:16px;padding:0 6px;width:100%;max-width:none}
+.seg{grid-column:1/3;height:36px}.seg button{flex:1;height:34px;font-size:14px}.tjb{height:36px!important;font-size:14px;padding:0 6px}
+.page{padding:6px 4px;border-radius:10px}.dock{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));gap:6px}.dock button{height:40px;font-size:15px}
+body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>Hifz-træner</h1>
-<p class="sub">Vælg en surah, recitér udenad, og se ord for ord hvad der var rigtigt, forkert eller sprunget over.</p>
 
 <div class="bar">
   <label class="f">Juz<select id="juz"><option value="">Vælg juz</option></select></label>
   <label class="f">Surah<select id="sura" disabled><option>Indlæser…</option></select></label>
-  <label class="f">Fra vers<input id="from" type="number" min="1" value="1" inputmode="numeric"></label>
+  <label class="f">Vers<input id="from" type="number" min="1" value="1" inputmode="numeric"></label>
   <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
-  <button id="tjB" aria-pressed="true" class="tjb">Tajwid-farver</button>
+  <button id="tjB" aria-pressed="false" class="tjb">Tajwid</button>
 </div>
 
 <div class="page">
@@ -105,7 +109,7 @@ h2{font-size:20px;margin:28px 0 8px}
     <div class="stats"><span><b id="sOk">0</b> rigtige</span><span><b id="sBad">0</b> forkerte</span><span><b id="sSk">0</b> sprunget over</span><span><b id="sLeft">0</b> tilbage</span></div>
   </div>
   <div class="pager"><span id="pgInfo"></span><span class="state" id="state"></span></div>
-  <div id="text" class="tj"><span id="load">Henter Koran-teksten…</span></div>
+  <div id="text"><span id="load">Henter Koran-teksten…</span></div>
 
   <div class="rec">
     <nav class="dock" aria-label="Kontroller">
@@ -135,7 +139,7 @@ h2{font-size:20px;margin:28px 0 8px}
 <script>
 {
 const $=id=>document.getElementById(id);
-let TJ=null,tj=true,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
+let TJ=null,tj=false,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
 
 // ---- normalisering ----
 const STRIP=/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
@@ -176,7 +180,7 @@ async function load(){
   const sel=$('sura');
   sel.innerHTML=Q.map((s,i)=>`<option value="${i}">${i+1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
   let saved={};try{saved=JSON.parse(localStorage.getItem('hifz')||'{}')}catch(e){}
-  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);if(saved.tj===false)setTj(false);
+  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);if(saved.tj===true)setTj(true);
   sel.disabled=false;build();syncJuz();
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -241,16 +245,17 @@ function render(){
   $('text').classList.toggle('hide',hide);
   $('sOk').textContent=c.ok;$('sBad').textContent=c.bad;$('sSk').textContent=c.sk;$('sLeft').textContent=c.p;
   const verseOf=i=>{for(let k=i;k<words.length;k++)if(words[k].a)return words[k].a;return ''};
-  $('errs').innerHTML=errs.length?errs.map(e=>`<li><span class="tag ${e.k}">${e.k==='bad'?'Forkert':'Sprunget over'}</span><span>vers ${verseOf(e.i)}:</span><span class="ar">${esc(words[e.i].t)}</span>${e.k==='bad'?`<span>hørt som</span><span class="ar">${esc(e.h)}</span>`:''}</li>`).join(''):'<li>Ingen fejl endnu.</li>';
+  $('errs').innerHTML=errs.length?errs.map(e=>`<li><span class="tag ${e.k}">${e.k==='bad'?'Forkert':'Sprunget over'}</span><span>vers ${verseOf(e.i)}:</span><span class="ar">${esc(D(words[e.i].t))}</span>${e.k==='bad'?`<span>hørt som</span><span class="ar">${esc(e.h)}</span>`:''}</li>`).join(''):'<li>Ingen fejl endnu.</li>';
   if(c.p===0&&rec.length)$('state').textContent=c.bad+c.sk===0?'Alt rigtigt. Barakallahu fik!':'Færdig. Se fejlene herunder.';
 }
 let fitted=-1;
+const D=s=>s.replace(/\u0657/g,'\u08F0').replace(/\u065E/g,'\u08F1').replace(/\u0656/g,'\u08F2').replace(/\u06E4/g,'\u0653').replace(/\u2009/g,' ');
 const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
-function wh(w){if(!tj||!TJ)return esc(w.t);if(w.h)return w.h;
+function wh(w){if(!tj||!TJ)return esc(D(w.t));if(w.h)return w.h;
   const r=TJ[w.id-1]||[],cs=[...w.t],col=new Array(cs.length).fill(-1);
   for(let k=0;k<r.length;k+=3){const a=r[k]-w.o,b=a+r[k+1];for(let j=Math.max(0,a);j<Math.min(cs.length,b);j++)col[j]=r[k+2]}
   const M=/\p{M}/u;for(let j=0;j<cs.length;j++){if(!M.test(cs[j]))continue;let b=j;while(b>0&&M.test(cs[b]))b--;if(col[b]<0&&col[j]>=0){for(let x=b;x<j;x++)col[x]=col[j]}col[j]=col[b]}
-  let o='',j=0;while(j<cs.length){let e=j;while(e<cs.length&&col[e]===col[j])e++;const seg=esc(cs.slice(j,e).join(''));o+=col[j]<0?seg:`<span class="t-${TC[col[j]]}">${seg}</span>`;j=e}
+  let o='',j=0;while(j<cs.length){let e=j;while(e<cs.length&&col[e]===col[j])e++;const seg=esc(D(cs.slice(j,e).join('')));o+=col[j]<0?seg:`<span class="t-${TC[col[j]]}">${seg}</span>`;j=e}
   return w.h=o}
 const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
 
@@ -270,28 +275,27 @@ $('prev').onclick=()=>{view--;render()};$('next').onclick=()=>{view++;render()};
 $('inp').addEventListener('input',later);
 
 // ---- mikrofon (Web Speech API, Safari/Chrome) ----
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,gen=0,done=true;
-function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg||'')}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,sess='',lastErr='';
+function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg?esc(msg):'')}
 if(SR){$('mic').hidden=false;$('inpLbl').hidden=true;$('inp').hidden=true}
-function kill(){gen++;if(sr){const o=sr;sr=null;o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}partial='';$('live').textContent=''}
-function startSR(){
-  const my=++gen,r=new SR();sr=r;let sess='';done=false;
-  r.lang='ar-SA';r.continuous=true;r.interimResults=true;
-  r.onresult=ev=>{if(my!==gen)return;let f='',p='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=' '+t;else p+=' '+t}
+function flush(){if(sess||partial){finalTxt+=' '+(sess||partial)}sess='';partial='';$('live').textContent='';later()}
+function getSR(){
+  if(sr)return sr;const r=new SR();r.lang='ar-SA';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  r.onstart=()=>{lastErr='';setUI(true)};
+  r.onresult=ev=>{let f='',p='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=' '+t;else p+=' '+t}
     sess=f;partial=(f+' '+p).trim();$('live').textContent=p.trim();later()};
-  r.onerror=e=>{if(my!==gen)return;if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setUI(false,'Mikrofonen er ikke tilladt. Tillad den i browserens indstillinger for siden, og slå Siri/diktering til på iPhone.')}
-    else if(e.error==='language-not-supported'){want=false;setUI(false,'Arabisk talegenkendelse er ikke tilgængelig på denne enhed.')}};
-  r.onend=()=>{if(my!==gen)return;finalTxt+=' '+(sess||partial);sess='';partial='';$('live').textContent='';sr=null;done=true;later();
-    if(want)setTimeout(()=>{if(want&&!sr){try{startSR()}catch(e){want=false;setUI(false,'Mikrofonen stoppede. Tryk Start igen.')}}},300);else setUI(false)};
-  r.start();setUI(true);
-}
+  r.onerror=e=>{lastErr=e.error||'';if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setUI(false,'Mikrofonen er ikke tilladt. Tillad mikrofonen for siden i browseren, og slå diktering til på iPhone.')}
+    else if(e.error==='language-not-supported'){want=false;setUI(false,'Arabisk talegenkendelse er ikke tilgængelig her.')}};
+  r.onend=()=>{flush();if(want){try{r.start();return}catch(e){}want=false;setUI(false,'Mikrofonen stoppede. Tryk Start igen.')}else setUI(false,lastErr&&lastErr!=='aborted'&&lastErr!=='no-speech'?'Stoppet ('+lastErr+'). Tryk Start igen.':'')};
+  return sr=r}
 function finished(){return words.length&&remaining===0}
 $('mic').onclick=()=>{if(!SR)return;
-  if(want){want=false;if(sr){try{sr.stop()}catch(e){}setTimeout(()=>{if(!want&&sr){const s=partial;kill();finalTxt+=' '+s;later();setUI(false)}},1500)}else setUI(false);return}
-  if(sr)kill();
-  if(finished()){resetRec()}
-  document.querySelector('.page').scrollIntoView({block:'start',behavior:'smooth'});want=true;try{startSR()}catch(e){want=false;setUI(false,'Kunne ikke starte mikrofonen. Genindlæs siden.')}};
-const oldReset=$('reset').onclick;$('reset').onclick=()=>{want=false;kill();setUI(false);oldReset()};
+  if(want){want=false;try{sr.stop()}catch(e){}setUI(false);return}
+  if(finished())resetRec();
+  want=true;const r=getSR();
+  try{r.start()}catch(e){try{r.abort()}catch(_){}sr=null;try{getSR().start()}catch(e2){want=false;setUI(false,'Kunne ikke starte mikrofonen ('+(e2.name||'fejl')+'). Genindlæs siden.');return}}
+  setUI(true);setTimeout(()=>document.querySelector('.page').scrollIntoView({block:'start',behavior:'smooth'}),50)};
+const oldReset=$('reset').onclick;$('reset').onclick=()=>{want=false;if(sr){try{sr.abort()}catch(e){}}sess='';partial='';setUI(false);oldReset()};
 
 load();
 }
