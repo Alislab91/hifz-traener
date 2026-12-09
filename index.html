@@ -78,6 +78,7 @@ h2{font-size:20px;margin:28px 0 8px}
 <p class="sub">Vælg en surah, recitér udenad, og se ord for ord hvad der var rigtigt, forkert eller sprunget over.</p>
 
 <div class="bar">
+  <label class="f">Juz<select id="juz"><option value="">Vælg juz</option></select></label>
   <label class="f">Surah<select id="sura" disabled><option>Indlæser…</option></select></label>
   <label class="f">Fra vers<input id="from" type="number" min="1" value="1" inputmode="numeric"></label>
   <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
@@ -156,7 +157,7 @@ async function load(){
   sel.innerHTML=Q.map((s,i)=>`<option value="${i}">${i+1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
   let saved={};try{saved=JSON.parse(localStorage.getItem('hifz')||'{}')}catch(e){}
   sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);
-  sel.disabled=false;build();
+  sel.disabled=false;build();syncJuz();
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -210,7 +211,11 @@ const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
 // ---- kontroller ----
 function setHide(h){hide=h;$('mHide').setAttribute('aria-pressed',h);$('mShow').setAttribute('aria-pressed',!h);if(Q){try{localStorage.setItem('hifz',JSON.stringify({s:+$('sura').value,f:+$('from').value,h}))}catch(e){}}render()}
 $('mHide').onclick=()=>setHide(true);$('mShow').onclick=()=>setHide(false);
-$('sura').onchange=()=>{$('from').value=1;build()};$('from').onchange=build;
+const JUZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+$('juz').innerHTML='<option value="">Vælg juz</option>'+JUZ.map((j,i)=>`<option value="${i}">Juz ${i+1} · fra ${j[0]}:${j[1]}</option>`).join('');
+function syncJuz(){const s=+$('sura').value+1,f=+$('from').value;const i=JUZ.findIndex(j=>j[0]===s&&j[1]===f);$('juz').value=i>=0?String(i):''}
+$('juz').onchange=()=>{const v=$('juz').value;if(v===''||!Q)return;const j=JUZ[+v];$('sura').value=String(j[0]-1);$('from').value=j[1];build()};
+$('sura').onchange=()=>{$('from').value=1;build();syncJuz()};$('from').onchange=()=>{build();syncJuz()};
 $('reset').onclick=()=>{resetRec();$('state').textContent=''};
 $('hint').onclick=()=>{const el=[...$('text').querySelectorAll('.w')].findIndex(e=>e.classList.contains('p'));if(el>=0){hints.add(el);render()}};
 $('inp').addEventListener('input',later);
