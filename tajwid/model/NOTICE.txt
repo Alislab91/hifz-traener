@@ -1,0 +1,6 @@
+HisnLabs Tajweed v2 (model-int8.onnx)
+https://huggingface.co/Hisnlabs/tajweed-v2
+Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Unmodified model file. Base encoder: tarteel-ai/whisper-base-ar-quran (Apache-2.0).
+core.js contains a JavaScript translation of imam.py from the same repository (Apache-2.0), with Danish messages.
+The reference files in ref/ were generated with quran-transcript 0.6.4 (MIT).

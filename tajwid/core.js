@@ -1,0 +1,373 @@
+// Tajwid-prøve: lyd -> Whisper log-mel -> HisnLabs tajweed-v2 (ONNX) -> fonetisk skrift -> regler pr. ord.
+// Reglerne er en JavaScript-oversættelse af imam.py fra HisnLabs/tajweed-v2 (Apache-2.0).
+(function (root) {
+'use strict';
+const PHONEMES = ['ء','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي','ا','ۦ','ۥ','َ','ُ','ِ','۪','ـ','ٲ','ڇ','ں','۾','ۜ','ؙ'];
+const SR = 16000, NFFT = 400, HOP = 160, NMEL = 80, LEAD = Math.round(SR * 0.4);
+
+// ---------- Whisper log-mel (som faster_whisper.FeatureExtractor, padding=0) ----------
+let MELF = null, COS = null, SIN = null, WIN = null;
+function melFilters() {
+  const nb = NFFT / 2 + 1, f = new Float32Array(NMEL * nb);
+  const fft = []; for (let i = 0; i < nb; i++) fft.push(i * SR / NFFT);
+  const maxMel = 45.245640471924965, fsp = 200 / 3, minLogHz = 1000, minLogMel = minLogHz / fsp, ls = Math.log(6.4) / 27;
+  const fr = [];
+  for (let i = 0; i < NMEL + 2; i++) {
+    const m = maxMel * i / (NMEL + 1);
+    fr.push(m >= minLogMel ? minLogHz * Math.exp(ls * (m - minLogMel)) : fsp * m);
+  }
+  for (let m = 0; m < NMEL; m++) {
+    const en = 2 / (fr[m + 2] - fr[m]);
+    for (let k = 0; k < nb; k++) {
+      const lo = -(fr[m] - fft[k]) / (fr[m + 1] - fr[m]);
+      const up = (fr[m + 2] - fft[k]) / (fr[m + 2] - fr[m + 1]);
+      f[m * nb + k] = Math.max(0, Math.min(lo, up)) * en;
+    }
+  }
+  return f;
+}
+function initMel() {
+  if (MELF) return;
+  MELF = melFilters();
+  const nb = NFFT / 2 + 1;
+  COS = new Float32Array(nb * NFFT); SIN = new Float32Array(nb * NFFT);
+  for (let k = 0; k < nb; k++) for (let n = 0; n < NFFT; n++) {
+    const a = 2 * Math.PI * ((k * n) % NFFT) / NFFT;
+    COS[k * NFFT + n] = Math.cos(a); SIN[k * NFFT + n] = Math.sin(a);
+  }
+  WIN = new Float32Array(NFFT);
+  for (let n = 0; n < NFFT; n++) WIN[n] = 0.5 - 0.5 * Math.cos(2 * Math.PI * n / NFFT);
+}
+// audio: Float32Array 16 kHz. Giver {data: Float32Array [80 * T], T}
+function logMel(audio) {
+  initMel();
+  const L = audio.length, pad = NFFT / 2, nb = NFFT / 2 + 1;
+  const x = new Float32Array(L + 2 * pad);
+  x.set(audio, pad);
+  for (let i = 1; i <= pad; i++) { x[pad - i] = audio[Math.min(i, L - 1)]; x[pad + L - 1 + i] = audio[Math.max(0, L - 1 - i)]; }
+  let T = Math.floor(L / HOP);              // sidste stft-ramme droppes, som i Whisper
+  T = Math.min(3000, T - (T % 2));
+  const out = new Float32Array(NMEL * T), fr = new Float32Array(NFFT), mag = new Float32Array(nb);
+  let mx = -Infinity;
+  for (let t = 0; t < T; t++) {
+    const o = t * HOP;
+    for (let n = 0; n < NFFT; n++) fr[n] = x[o + n] * WIN[n];
+    for (let k = 0; k < nb; k++) {
+      let re = 0, im = 0; const base = k * NFFT;
+      for (let n = 0; n < NFFT; n++) { re += fr[n] * COS[base + n]; im -= fr[n] * SIN[base + n]; }
+      mag[k] = re * re + im * im;
+    }
+    for (let m = 0; m < NMEL; m++) {
+      let s = 0; const base = m * nb;
+      for (let k = 0; k < nb; k++) s += MELF[base + k] * mag[k];
+      const v = Math.log10(Math.max(s, 1e-10));
+      out[m * T + t] = v; if (v > mx) mx = v;
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i] = (Math.max(out[i], mx - 8) + 4) / 4;
+  return { data: out, T };
+}
+
+// ---------- model: hør ----------
+// run(melData, T) -> Promise<{lp: Float32Array [F*43], F}>
+async function hear(audio, run) {
+  const a = new Float32Array(audio.length + 2 * LEAD); a.set(audio, LEAD);
+  const { data, T } = logMel(a);
+  const { lp, F } = await run(data, T);
+  const V = PHONEMES.length + 1, step = a.length / SR / F;
+  const ids = new Int32Array(F);
+  for (let t = 0; t < F; t++) { let bi = 0, bv = -Infinity; for (let v = 0; v < V; v++) { const z = lp[t * V + v]; if (z > bv) { bv = z; bi = v; } } ids[t] = bi; }
+  let out = '', probs = [], times = [], prev = 0, last = -1;
+  for (let t = 0; t < F; t++) {
+    const i = ids[t];
+    if (i !== prev && i !== 0) { out += PHONEMES[i - 1]; probs.push(Math.exp(lp[t * V + i])); times.push((t + 0.5) * step - LEAD / SR); }
+    if (i !== 0) last = t;
+    prev = i;
+  }
+  times.push(last >= 0 ? (last + 1) * step - LEAD / SR : 0);
+  return { heard: out, probs, times };
+}
+
+// ---------- Levenshtein (som python-Levenshtein) ----------
+function chars(s) { return Array.from(s); }
+function distance(a, b) {
+  const n = a.length, m = b.length; let prev = new Int32Array(m + 1), cur = new Int32Array(m + 1);
+  for (let j = 0; j <= m; j++) prev[j] = j;
+  for (let i = 1; i <= n; i++) {
+    cur[0] = i;
+    for (let j = 1; j <= m; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    [prev, cur] = [cur, prev];
+  }
+  return prev[m];
+}
+function editops(a, b) {
+  // fælles præfiks/suffiks fjernes først, som i rapidfuzz
+  let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let s = 0; while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  const A = a.slice(p, a.length - s), B = b.slice(p, b.length - s), n = A.length, m = B.length;
+  const D = []; for (let i = 0; i <= n; i++) { D.push(new Int32Array(m + 1)); D[i][0] = i; }
+  for (let j = 0; j <= m; j++) D[0][j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++)
+    D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (A[i - 1] === B[j - 1] ? 0 : 1));
+  const ops = []; let i = n, j = m;
+  while (i > 0 || j > 0) {
+    // samme rækkefølge som python-Levenshtein: slet, erstat, indsæt, ens
+    if (i && D[i][j] === D[i - 1][j] + 1) { ops.push(['delete', i - 1 + p, j + p]); i--; }
+    else if (i && j && A[i - 1] !== B[j - 1] && D[i][j] === D[i - 1][j - 1] + 1) { ops.push(['replace', i - 1 + p, j - 1 + p]); i--; j--; }
+    else if (j && D[i][j] === D[i][j - 1] + 1) { ops.push(['insert', i + p, j - 1 + p]); j--; }
+    else { i--; j--; }
+  }
+  return ops.reverse();
+}
+function opcodes(a, b) {
+  const ops = editops(a, b), res = []; let si = 0, di = 0, k = 0;
+  while (k < ops.length) {
+    const [t, sp, dp] = ops[k];
+    if (si < sp || di < dp) { res.push(['equal', si, sp, di, dp]); si = sp; di = dp; }
+    const s0 = si, d0 = di;
+    while (k < ops.length && ops[k][0] === t && ops[k][1] === si && ops[k][2] === di) {
+      if (t !== 'insert') si++;
+      if (t !== 'delete') di++;
+      k++;
+    }
+    res.push([t, s0, si, d0, di]);
+  }
+  if (si < a.length || di < b.length) res.push(['equal', si, a.length, di, b.length]);
+  return res;
+}
+
+// ---------- referencen (forudberegnet med quran-transcript) ----------
+const KINDS = ['madd', 'qalqalah', 'ikhfa', 'iqlab', 'ghunnah', 'idgham_ghunnah', 'shadda', 'idgham'];
+const RULES = ['', 'NormalMaddRule', 'MonfaselMaddRule', 'MottaselMaddRule', 'MottaselMaddPauseRule', 'LazemMaddRule', 'AaredMaddRule', 'LeenMaddRule', 'BadalMadd', 'LeenHamzaMadd'];
+function decodeSeg(g, words, a, b) {
+  const [ph, sp, us] = g;
+  const spans = []; for (let i = 0; i < sp.length; i += 2) spans.push([sp[i], sp[i + 1]]);
+  const units = us.map(u => ({ s: u[0], e: u[1], kind: KINDS[u[2]], word: u[3], golden: u[4],
+    allowed: [0, 1, 2, 3, 4, 5, 6].filter(x => u[5] & (1 << x)), rule: RULES[u[6]], char: u[7] }));
+  return { words: words.slice(a, b), phonemes: chars(ph), spans, units };
+}
+function join(parts) {
+  const r = { words: [], phonemes: [], spans: [], units: [], index: [], ends: [], stops: [], restarts: [] };
+  for (const [x, a] of parts) {
+    const o = r.phonemes.length, w0 = r.words.length;
+    r.words.push(...x.words); x.words.forEach((_, k) => r.index.push(a + k));
+    x.spans.forEach(([s, e]) => r.spans.push([s + o, e + o]));
+    x.units.forEach(u => r.units.push(Object.assign({}, u, { s: u.s + o, e: u.e + o, word: u.word + w0 })));
+    r.phonemes.push(...x.phonemes);
+    r.ends.push(r.words.length - 1); r.restarts.push(a);
+  }
+  r.stops = r.ends.slice(0, -1).map(e => r.index[e]);
+  return r;
+}
+// Hvor stoppede og genoptog læseren? (som imam.recited, men kun ved waqf-tegnene, hvor referencen er beregnet)
+function recited(aya, heard, margin = 3, back = 1) {
+  const H = chars(heard), cache = {};
+  const ref = (a, b) => cache[a + ',' + b] || (cache[a + ',' + b] = decodeSeg(aya.g[a + ',' + b], aya.w, a, b));
+  const cost = phr => distance([].concat(...phr.map(([a, b]) => ref(a, b).phonemes)), H);
+  const B = aya.b, n = aya.w.length;
+  let phr = [[0, n]], best = cost(phr);
+  for (;;) {
+    let bc = Infinity, bn = null;
+    phr.forEach(([a, b], i) => {
+      B.filter(k => k > a && k < b).forEach(k => {
+        const ki = B.indexOf(k);
+        for (let q = Math.max(B.indexOf(a), ki - back); q <= ki; q++) {
+          const j = B[q]; if (j >= b) continue;
+          const c = phr.slice(0, i).concat([[a, k], [j, b]], phr.slice(i + 1));
+          const v = cost(c); if (v < bc) { bc = v; bn = c; }
+        }
+      });
+    });
+    if (!bn || bc > best - margin) break;
+    best = bc; phr = bn;
+  }
+  return join(phr.map(([a, b]) => [ref(a, b), a]));
+}
+
+// ---------- imam.listen ----------
+const LONG = new Set(['ا', 'ۥ', 'ۦ']), HARAKAT = new Set(['َ', 'ُ', 'ِ']), ONSET = 3;
+const TIME_SIX = 8.3, TIME_FIVE = 7.0;
+const MADDN = {
+  NormalMaddRule: ['المد الطبيعي', 'naturlig madd'], MonfaselMaddRule: ['المد المنفصل', 'madd munfasil'],
+  MottaselMaddRule: ['المد المتصل', 'madd muttasil'], MottaselMaddPauseRule: ['المد المتصل وقفا', 'madd muttasil ved stop'],
+  LazemMaddRule: ['المد اللازم', 'madd lazim'], AaredMaddRule: ['المد العارض للسكون', 'madd ʿarid (ved stop)'],
+  LeenMaddRule: ['مد اللين', 'madd lin'], BadalMadd: ['مد البدل', 'madd badal'], LeenHamzaMadd: ['مد اللين المهموز', 'madd lin før hamza'],
+};
+const AR_N = { 2: 'حركتان', 3: 'ثلاث حركات', 4: 'أربع حركات', 5: 'خمس حركات', 6: 'ست حركات' };
+const counts = (n, l) => l === 'ar' ? (n ? (AR_N[n] || n + ' حركات') : 'بلا مد') : (n ? n + ' takter' : 'ingen madd');
+const VOWEL = { 'َ': ['فتحة', 'a (fatha)'], 'ُ': ['ضمة', 'u (damma)'], 'ِ': ['كسرة', 'i (kasra)'] };
+const T = {
+  madd_short: ['{name}: {heard} بدل {want}', '{name} for kort: {heard} i stedet for {want}'],
+  madd_long: ['{name}: {heard} بدل {want}', '{name} for lang: {heard} i stedet for {want}'],
+  madd_missing: ['{name}: المد محذوف', '{name} mangler: vokalen skal forlænges'],
+  madd_added: ['مد زائد في غير موضعه', 'en vokal er forlænget, hvor der ikke er madd'],
+  madd_uneven: ['{name}: سوِّ بين المدود ({lens})', '{name}: hold samme længde hver gang ({lens})'],
+  ghunnah_short: ['الغنة ناقصة: أطِل الغنة حركتين', 'ghunna for kort: hold næselyden i 2 takter'],
+  ikhfa_izhar: ['إخفاء: أظهرتَ النون، والصواب إخفاؤها مع الغنة', 'ikhfaʾ: nun blev udtalt tydeligt; skjul den med ghunna'],
+  ikhfa_short: ['إخفاء: الغنة قصيرة', 'ikhfaʾ: ghunnaen er for kort'],
+  iqlab_missed: ['إقلاب: تُقلب النون ميمًا مخفاة مع الغنة', 'iqlab: nun bliver til en skjult mim med ghunna før ب'],
+  idgham_missed: ['إدغام: أظهرتَ النون، والصواب إدغامها في {letter}', 'idgham: nun blev udtalt; den skal smelte ind i {letter}'],
+  idgham_ghunnah_short: ['إدغام بغنة: الغنة ناقصة', 'idgham med ghunna: ghunnaen mangler'],
+  shadda_missing: ['الشدة على {letter} غير ظاهرة', 'shadda på {letter} blev ikke udtalt'],
+  qalqalah_missing: ['القلقلة غير ظاهرة على {letter}', 'qalqala mangler på {letter}: lad den give genlyd'],
+  letter: ['نطقتَ {heard} بدل {want}', 'udtalte {heard} i stedet for {want}'],
+  vowel: ['الحركة: {heard} بدل {want}', 'forkert vokal: {heard} i stedet for {want}'],
+  dropped: ['سقط حرف: {want}', 'en lyd faldt ud: {want}'],
+  added: ['زيادة: {heard}', 'en lyd for meget: {heard}'],
+  word_missing: ['لم تُقرأ هذه الكلمة', 'ordet blev ikke hørt'],
+};
+// de særlige lydtegn vises som almindelige bogstaver: ۥ ۦ = lang و/ي, ں = skjult nun, ۾ = iqlab-mim, ڇ = qalqala
+const PRETTY = { 'ۥ': 'و', 'ۦ': 'ي', 'ں': 'ن', '۾': 'م', 'ڇ': '', 'ٲ': 'ا', '۪': '', 'ـ': '', 'ۜ': '', 'ؙ': '' };
+const pretty = s => { const t = [...s].map(c => PRETTY[c] ?? c).join(''); return t || s; };
+function msg(kind, k) {
+  if (['letter', 'dropped', 'added'].includes(kind)) for (const x of ['want', 'heard']) if (typeof k[x] === 'string') k[x] = '«' + pretty(k[x]) + '»';
+  const out = {};
+  ['ar', 'da'].forEach((l, li) => {
+    out[l] = T[kind][li].replace(/\{(\w+)\}/g, (_, x) => { const v = k[x]; return v && typeof v === 'object' ? v[l] : v; });
+  });
+  return out;
+}
+const nameL = r => ({ ar: MADDN[r][0], da: MADDN[r][1] });
+function stripLen(s) {
+  const o = []; for (const c of s) { if (o.length && o[o.length - 1] === c) continue; o.push(c); }
+  return o.filter(c => !LONG.has(c) && !'ںڇ۾'.includes(c)).join('');
+}
+function boundaries(ref, heard) {
+  const b = new Array(ref.length + 1).fill(0);
+  for (const [tag, i1, i2, j1, j2] of opcodes(ref, heard))
+    for (let k = i1; k <= i2; k++) b[k] = j1 + (i2 > i1 ? Math.round((k - i1) * (j2 - j1) / (i2 - i1)) : 0);
+  b[ref.length] = heard.length;
+  return b;
+}
+function run_(heard, a, b, c) {
+  let k = -1; for (let x = a; x < b; x++) if (heard[x] === c) { k = x; break; }
+  if (k < 0) return [0, a, a];
+  let s = k, e = k; while (s > 0 && heard[s - 1] === c) s--; while (e < heard.length && heard[e] === c) e++;
+  return [e - s, s, e];
+}
+function dur(heard, times, s, e) {
+  const a = s && HARAKAT.has(heard[s - 1]) ? times[s - 1] : times[s];
+  return Math.max(0, times[Math.min(e, times.length - 1)] - a);
+}
+function tempoOf(ref, heard, b, times, tempo) {
+  if (!times || times.length !== heard.length + 1) return null;
+  const ends = new Set(ref.ends && ref.ends.length ? ref.ends : [ref.words.length - 1]);
+  let nat = [];
+  for (const u of ref.units) if (u.kind === 'madd' && u.rule === 'NormalMaddRule' && !ends.has(u.word)) {
+    const [n, s, e] = run_(heard, Math.max(0, b[u.s] - 1), Math.min(heard.length, b[u.e] + 1), u.char);
+    if (n >= 1 && n <= 3) nat.push(dur(heard, times, s, e));
+  }
+  nat = nat.filter(d => d > 0.08 && d < 2.0);
+  if (tempo) { tempo.push(...nat); tempo.splice(0, Math.max(0, tempo.length - 40)); }
+  const src = nat.length >= 2 ? nat : (tempo && tempo.length >= 3 ? tempo : []);
+  if (!src.length) return null;
+  const srt = src.slice().sort((x, y) => x - y);
+  return srt[Math.floor(srt.length / 2)] / 2;
+}
+function listen(ref, heardStr, probs, times, opt = {}) {
+  const minProb = opt.minProb ?? 0.3, jaliThr = opt.minProbJali ?? 0.7, tempo = opt.tempo || null;
+  const P = ref.phonemes, heard = chars(heardStr.replace(/ /g, ''));
+  const b = boundaries(P, heard);
+  const notes = ref.words.map(() => []), covered = new Array(P.length).fill(false);
+  let pos = null, span = [0, 0];
+  const unsure = (hs, he, thr) => {
+    if (!probs || !probs.length) return false;
+    const seg = probs.slice(Math.max(0, hs - 1), Math.min(probs.length, he + 1));
+    return seg.length > 0 && Math.min(...seg) < (thr ?? minProb);
+  };
+  const add = (w, rule, sev, exp, got, kind, k = {}) => {
+    if (unsure(span[0], span[1])) return;
+    notes[w].push({ rule, severity: sev, expected: exp, heard: got, pos, msg: msg(kind, k) });
+  };
+  const count = (arr, a, z, c) => { let n = 0; for (let i = Math.max(0, a); i < Math.min(arr.length, z); i++) if (arr[i] === c) n++; return n; };
+  const moreNun = (u, hs, he) => count(heard, hs - 2, he, 'ن') > count(P, u.s - 2, u.e, 'ن');
+  const has = (arr, a, z, c) => count(arr, a, z, c) > 0;
+  const maddSeen = {}, maddHeard = ref.words.map(() => []);
+  const unit = tempoOf(ref, heard, b, times, tempo);
+  for (const u of ref.units) {
+    for (let x = u.s; x < u.e; x++) covered[x] = true;
+    const hs = b[u.s], he = b[u.e];
+    pos = u.s; span = [hs, he];
+    if (u.kind === 'madd') {
+      let [n, rs, re] = run_(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), u.char);
+      if (u.rule.startsWith('Leen') && n > 0) n += 1;
+      const sym = n; let allowed = u.allowed, shown = n ? (n <= 3 ? 2 : n <= 5 ? 4 : 6) : 0;
+      if (unit && (n === 4 || n === 5)) {
+        const tc = dur(heard, times, rs, re) / unit;
+        n = tc >= TIME_SIX ? 6 : tc >= TIME_FIVE ? 5 : 4;
+        shown = tc >= TIME_SIX ? 6 : 4;
+      }
+      const near = allowed.reduce((p, a) => Math.abs(a - n) < Math.abs(p - n) ? a : p, allowed[0]);
+      (maddSeen[u.rule] = maddSeen[u.rule] || []).push([u.word, sym]);
+      if (shown && u.rule !== 'NormalMaddRule') maddHeard[u.word].push({ rule: u.rule, heard: shown, name: nameL(u.rule) });
+      if (n === 0 && !u.rule.startsWith('Leen')) add(u.word, u.rule, 'jali', u.golden, 0, 'madd_missing', { name: nameL(u.rule) });
+      else if (Math.abs(n - near) > 1 && !unsure(hs, he)) {
+        const want = allowed.includes(u.golden) ? u.golden : near;
+        notes[u.word].push({ rule: u.rule, severity: 'khafi', expected: allowed, heard: n, pos: u.s,
+          msg: msg(n > near ? 'madd_long' : 'madd_short', { name: nameL(u.rule), heard: { ar: counts(n, 'ar'), da: counts(n, 'da') }, want: { ar: counts(want, 'ar'), da: counts(want, 'da') } }) });
+      }
+    } else if (u.kind === 'qalqalah') {
+      if (!has(heard, hs - 1, he + 1, 'ڇ')) add(u.word, 'qalqalah', 'khafi', 'ڇ', '', 'qalqalah_missing', { letter: u.s ? P[u.s - 1] : '' });
+    } else if (u.kind === 'ikhfa') {
+      const [n] = run_(heard, hs, Math.max(he, hs + 1), 'ں');
+      if (n === 0 && has(heard, hs, he + 1, 'ن')) add(u.word, 'ikhfa', 'khafi', u.golden, 0, 'ikhfa_izhar');
+      else if (n && n < u.golden - 1) add(u.word, 'ikhfa', 'khafi', u.golden, n, 'ikhfa_short');
+    } else if (u.kind === 'iqlab') {
+      if (!has(heard, hs - 1, he + 1, '۾')) add(u.word, 'iqlab', 'khafi', u.golden, 0, 'iqlab_missed');
+    } else if (u.kind === 'ghunnah' || u.kind === 'idgham_ghunnah') {
+      const [n] = run_(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), u.char);
+      if (u.kind === 'idgham_ghunnah' && u.char !== 'ن' && moreNun(u, hs, he)) add(u.word, 'idgham', 'khafi', u.golden, n, 'idgham_missed', { letter: u.char });
+      else if (n < u.golden) add(u.word, u.kind, 'khafi', u.golden, n, u.kind === 'ghunnah' ? 'ghunnah_short' : 'idgham_ghunnah_short');
+    } else if (u.kind === 'shadda' || u.kind === 'idgham') {
+      const [n] = run_(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), u.char);
+      if (u.kind === 'idgham' && moreNun(u, hs, he)) add(u.word, 'idgham', 'khafi', 2, n, 'idgham_missed', { letter: u.char });
+      else if (n === 1) add(u.word, 'shadda', 'jali', 2, 1, 'shadda_missing', { letter: u.char });
+    }
+  }
+  const OKSET = new Set([...LONG, 'ڇ', 'ں', '۾', 'ن', 'م']);
+  for (const [tag, i1, i2, j1, j2] of opcodes(P, heard)) {
+    if (tag === 'equal') continue;
+    const exp = P.slice(i1, i2).join(''), got = heard.slice(j1, j2).join('');
+    if (i2 > i1 && covered.slice(i1, i2).every(Boolean) && (!got || [...got].every(c => exp.includes(c) || OKSET.has(c)))) continue;
+    if (tag === 'insert' && ref.units.some(u => u.kind === 'madd' && u.s <= i1 && i1 <= u.e && [...got].every(c => c === u.char))) continue;
+    let w = ref.spans.findIndex(([a, z]) => a <= i1 && i1 < z); if (w < 0) w = ref.words.length - 1;
+    pos = i1; span = [j1, j2];
+    if (i1 < ONSET) continue;
+    const ec = stripLen(exp), gc = stripLen(got);
+    if (ec === gc) continue;
+    if (unsure(j1, j2, jaliThr)) continue;
+    if (tag === 'replace' && ec.length === 1 && gc.length === 1 && HARAKAT.has(ec) && HARAKAT.has(gc)) {
+      notes[w].push({ rule: 'vowel', severity: 'jali', expected: exp, heard: got, pos: i1,
+        msg: msg('vowel', { want: { ar: VOWEL[ec][0], da: VOWEL[ec][1] }, heard: { ar: VOWEL[gc][0], da: VOWEL[gc][1] } }) });
+    } else if (tag === 'replace') add(w, 'letter', 'jali', exp, got, 'letter', { want: exp, heard: got });
+    else if (tag === 'delete') {
+      if (exp.length === 1 && (LONG.has(exp) || HARAKAT.has(exp))) continue;
+      add(w, 'dropped', 'jali', exp, '', 'dropped', { want: exp });
+    } else if (tag === 'insert') {
+      if (i1 === 0 || i1 === P.length) continue;
+      if ([...got].every(c => LONG.has(c))) { if (got.length >= 2) add(w, 'madd_added', 'khafi', '', got, 'madd_added'); continue; }
+      if (got.length === 1 && HARAKAT.has(got)) continue;
+      add(w, 'added', 'jali', '', got, 'added', { heard: got });
+    }
+  }
+  ref.spans.forEach(([a, z], k) => {
+    if (z > a && b[z] - b[a] <= Math.max(0, Math.floor((z - a) / 4)))
+      notes[k] = [{ rule: 'word', severity: 'jali', expected: P.slice(a, z).join(''), heard: heard.slice(b[a], b[z]).join(''), pos: a, msg: msg('word_missing', {}) }];
+  });
+  for (const [rule, seen] of Object.entries(maddSeen)) {
+    if (['MonfaselMaddRule', 'MottaselMaddRule', 'AaredMaddRule', 'BadalMadd'].includes(rule) && seen.length >= 2) {
+      const lens = seen.map(x => x[1]).filter(Boolean);
+      if (lens.length && Math.max(...lens) - Math.min(...lens) >= 2) {
+        const avg = Math.round(lens.reduce((s, x) => s + x, 0) / lens.length);
+        const w = seen.reduce((p, x) => Math.abs(x[1] - avg) > Math.abs(p[1] - avg) ? x : p)[0];
+        notes[w].push({ rule: rule + ':uneven', severity: 'khafi', expected: 'same', heard: lens, pos: null, msg: msg('madd_uneven', { name: nameL(rule), lens: lens.join(' / ') }) });
+      }
+    }
+  }
+  const idx = ref.index || ref.words.map((_, k) => k), ends = ref.ends || [];
+  return ref.words.map((w, k) => ({ word: w, index: idx[k], stop: ends.slice(0, -1).includes(k), ok: !notes[k].length, notes: notes[k], madd: maddHeard[k] }));
+}
+
+const api = { PHONEMES, logMel, hear, distance, editops, opcodes, recited, listen, decodeSeg, join, SR };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tajwid = api;
+})(typeof self !== 'undefined' ? self : this);
