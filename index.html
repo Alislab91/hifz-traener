@@ -216,20 +216,28 @@ $('hint').onclick=()=>{const el=[...$('text').querySelectorAll('.w')].findIndex(
 $('inp').addEventListener('input',later);
 
 // ---- mikrofon (Web Speech API, Safari/Chrome) ----
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,sess='';
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,gen=0,done=true;
 function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start recitation';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg||'')}
 if(SR){$('mic').hidden=false;$('inpLbl').textContent='Eller skriv / brug tastaturets mikrofon'}
+function kill(){gen++;if(sr){const o=sr;sr=null;o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}partial='';$('live').textContent=''}
 function startSR(){
-  sr=new SR();sr.lang='ar-SA';sr.continuous=true;sr.interimResults=true;sess='';
-  sr.onresult=ev=>{let f='',p='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=' '+t;else p+=' '+t}
+  const my=++gen,r=new SR();sr=r;let sess='';done=false;
+  r.lang='ar-SA';r.continuous=true;r.interimResults=true;
+  r.onresult=ev=>{if(my!==gen)return;let f='',p='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=' '+t;else p+=' '+t}
     sess=f;partial=(f+' '+p).trim();$('live').textContent=p.trim();later()};
-  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setUI(false,'Mikrofonen er ikke tilladt. Tillad den i Safari (aA › Webstedsindstillinger) eller slå Siri/diktering til.')}
+  r.onerror=e=>{if(my!==gen)return;if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setUI(false,'Mikrofonen er ikke tilladt. Tillad den i browserens indstillinger for siden, og slå Siri/diktering til på iPhone.')}
     else if(e.error==='language-not-supported'){want=false;setUI(false,'Arabisk talegenkendelse er ikke tilgængelig på denne enhed.')}};
-  sr.onend=()=>{finalTxt+=' '+sess;sess='';partial='';$('live').textContent='';later();if(want){try{startSR()}catch(e){want=false;setUI(false)}}else setUI(false)};
-  sr.start();setUI(true);
+  r.onend=()=>{if(my!==gen)return;finalTxt+=' '+(sess||partial);sess='';partial='';$('live').textContent='';sr=null;done=true;later();
+    if(want)setTimeout(()=>{if(want&&!sr){try{startSR()}catch(e){want=false;setUI(false,'Mikrofonen stoppede. Tryk Start igen.')}}},300);else setUI(false)};
+  r.start();setUI(true);
 }
-$('mic').onclick=()=>{if(!SR)return;if(want){want=false;try{sr.stop()}catch(e){}return}want=true;try{startSR()}catch(e){want=false;setUI(false,'Kunne ikke starte mikrofonen.')}};
-const oldReset=$('reset').onclick;$('reset').onclick=()=>{if(want){want=false;try{sr.abort()}catch(e){}}sess='';oldReset()};
+function finished(){return words.length&&![...$('text').querySelectorAll('.w')].some(e=>e.classList.contains('p')||e.classList.contains('hint'))}
+$('mic').onclick=()=>{if(!SR)return;
+  if(want){want=false;if(sr){try{sr.stop()}catch(e){}setTimeout(()=>{if(!want&&sr){const s=partial;kill();finalTxt+=' '+s;later();setUI(false)}},1500)}else setUI(false);return}
+  if(sr)kill();
+  if(finished()){resetRec()}
+  want=true;try{startSR()}catch(e){want=false;setUI(false,'Kunne ikke starte mikrofonen. Genindlæs siden.')}};
+const oldReset=$('reset').onclick;$('reset').onclick=()=>{want=false;kill();setUI(false);oldReset()};
 
 load();
 }
