@@ -69,7 +69,7 @@ button[hidden]{display:none}
 body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px;color:var(--mute)}.pager button{height:40px}.pager button:disabled{opacity:.35}
 .sh{text-align:center;font-size:.85em;color:var(--acc);border:1px solid var(--line);border-radius:10px;margin:8px 0;line-height:1.8}
-.ay{font-size:.75em;color:#000;margin:0 2px}
+.ay{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.55em;padding:0 .2em;margin:0 3px;border:1.5px solid #222;border-radius:999px;font:700 .6em/1 Figtree,system-ui,sans-serif;color:#000;vertical-align:.15em}
 @media(max-width:600px){.page{padding:10px 8px;border-radius:12px}.shead{margin-bottom:4px;padding-bottom:4px}.shead .ar{font-size:22px}.stats{gap:8px;font-size:12px}.stats b{font-size:14px}.pager{margin-bottom:0}}
 .rec{margin-top:16px;display:grid;gap:10px}
 [hidden]{display:none!important}
@@ -282,7 +282,7 @@ function render(){
     if(s==='ok'&&miss[i])s='ok fx';
     if(w.pg!==view)return;
     if(w.su>=0&&i>0)html+=`<div class="sh">${esc(Q[w.su][0])}</div>`;
-    html+=`<span class="w ${s}${i===last+1?' cur':''}${i===flashI&&flashOn?' flash':''}" data-i="${i}">${wh(w)}</span>${w.a?`<span class="ay">﴿${w.a.toLocaleString('ar-EG')}﴾</span>`:''} `});
+    html+=`<span class="w ${s}${i===last+1?' cur':''}${i===flashI&&flashOn?' flash':''}" data-i="${i}">${wh(w)}</span>${w.a?`<span class="ay">${w.a.toLocaleString('ar-EG')}</span>`:''} `});
   $('text').innerHTML=html;remaining=c.p;
   {const n=miss.reduce((a,b)=>a+b,0)+c.sk;if(n>prevErr&&want){beep();flash(Math.min(pos,words.length-1))}prevErr=n}
   c.bad=errs.filter(e=>e.k==='bad').length;
