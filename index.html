@@ -53,6 +53,7 @@ button[hidden]{display:none}
 .w.cur{box-shadow:inset 0 -3px 0 var(--acc)}
 .ay{font-size:.7em;color:var(--acc);margin:0 4px}
 .rec{margin-top:16px;display:grid;gap:10px}
+[hidden]{display:none!important}
 textarea{width:100%;min-height:90px;font:22px/1.7 "Amiri Quran",serif;direction:rtl;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
 .live{direction:rtl;font:20px/1.6 "Amiri Quran",serif;color:var(--mute);min-height:1.6em}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -223,7 +224,7 @@ $('inp').addEventListener('input',later);
 // ---- mikrofon (Web Speech API, Safari/Chrome) ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,gen=0,done=true;
 function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start recitation';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg||'')}
-if(SR){$('mic').hidden=false;$('inpLbl').textContent='Eller skriv / brug tastaturets mikrofon'}
+if(SR){$('mic').hidden=false;$('inpLbl').hidden=true;$('inp').hidden=true}
 function kill(){gen++;if(sr){const o=sr;sr=null;o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}partial='';$('live').textContent=''}
 function startSR(){
   const my=++gen,r=new SR();sr=r;let sess='';done=false;
