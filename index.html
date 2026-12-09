@@ -99,6 +99,7 @@ dialog#info{border:1px solid var(--line);border-radius:14px;padding:16px 18px;ma
 dialog#info::backdrop{background:rgb(0 0 0/.35)}dialog#info h3{margin:0 0 8px}dialog#info .note{margin-top:12px}
 dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:0}
 .stats.bottom{margin:16px 0 8px;justify-content:center}
+.pager.bot{margin:6px 0 0;justify-content:center;gap:12px}
 </style>
 </head>
 <body>
@@ -116,8 +117,8 @@ dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:
 
 <div class="page">
   <span id="sname" hidden></span>
-  <div class="pager"><span id="pgInfo"></span><span class="state" id="state"></span></div>
   <div id="text"><span id="load">Henter Koran-teksten…</span></div>
+  <div class="pager bot"><span id="pgInfo"></span><span class="state" id="state"></span></div>
 
   <div class="rec">
     <nav class="dock" aria-label="Kontroller">
