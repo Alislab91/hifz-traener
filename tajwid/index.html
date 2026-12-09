@@ -146,7 +146,7 @@ button.rec{background:var(--bad)!important;border-color:var(--bad)!important;col
   <nav class="dock" aria-label="Kontroller">
     <button id="prev" aria-label="Forrige vers">‹</button>
     <button id="reset">Forfra</button>
-    <button class="pri" id="mic">● Optag</button>
+    <button class="pri" id="mic">● Start</button>
     <button id="next" aria-label="Næste vers">›</button>
   </nav>
 </div>
@@ -159,7 +159,7 @@ button.rec{background:var(--bad)!important;border-color:var(--bad)!important;col
 <dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
 <div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
 <div class="note">
-  <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk “Optag”, recitér verset, og tryk “Stop”. Efter et par sekunder bliver ordene farvet: grøn er fint, orange er en tajwid-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Er verset fint, går appen selv videre til næste vers.</p>
+  <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk “Start” én gang og recitér. Appen lytter hele tiden: når du holder en lille pause (ca. 1 sekund), tjekker den det, du har læst, mens du kan fortsætte. Ordene bliver farvet: grøn er fint, orange er en tajwid-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Når alle ord i verset er grønne, går appen selv videre til næste vers, så du bare kan fortsætte med at recitere. Ord du har læst rigtigt, forbliver grønne. Tryk “Stop”, når du er færdig.</p>
   <p>Tryk på et andet vers på siden for at vælge det. “Forfra” sletter resultaterne.</p>
   <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server. Lyden sendes ingen steder hen. Stop helst ved waqf-tegnene, hvis du trækker vejret midt i et langt vers.</p>
   <p>Modellen kan tage fejl og erstatter ikke en lærer.</p>
@@ -258,8 +258,8 @@ function render() {
   $('sOk').textContent = ok; $('sKh').textContent = kh; $('sJa').textContent = ja; $('sDone').textContent = n;
   showNotes();
 }
-async function go(id) {
-  if (rec || busy) return;
+async function go(id, auto) {
+  if (!auto && !listening && busy) return;
   id = Math.max(1, Math.min(CUM[114], id));
   cur = id; sel = -1; save();
   const su = suOf(id), p = pageOf(id);
@@ -352,14 +352,15 @@ function beep() {
   try { const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(440, t); o.frequency.setValueAtTime(330, t + 0.12);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + 0.3); } catch (e) {}
 }
-async function analyse(audio) {
-  busy = true; $('mic').disabled = true;
-  const id = cur;
+// complete=false: læseren er måske ikke færdig med verset endnu (pause midt i). Ord efter det sidst hørte vises ikke som fejl.
+async function analyse(audio, id, complete) {
+  busy = true;
   try {
     await loadModel();
-    st('Analyserer…'); await new Promise(r => setTimeout(r, 30));
+    if (!listening) st('Tjekker…');
+    await new Promise(r => setTimeout(r, 20));
     audio = trim(audio);
-    if (audio.length < 16000 * 0.5) { st('Jeg hørte næsten ingenting. Prøv igen og tal lidt højere.'); return false; }
+    if (audio.length < 16000 * 0.4) { if (!listening) st('Jeg hørte næsten ingenting. Prøv igen og tal lidt højere.'); return 'empty'; }
     let heard = '', probs = [], times = [], endT = 0;
     for (const [off, part] of chunks(audio)) {
       const h = await Tajwid.hear(part, runModel);
@@ -367,28 +368,81 @@ async function analyse(audio) {
       endT = h.times[h.times.length - 1] + off / 16000;
     }
     times.push(endT);
-    const ref = Tajwid.recited(await refOf(id), heard);
+    const aya = await refOf(id), total = aya.w.length;
+    const ref = Tajwid.recited(aya, heard);
     let out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
+    const missing = x => x.notes.some(n => n.rule === 'word');
+    let lastHeard = -1; out.forEach(x => { if (!missing(x)) lastHeard = Math.max(lastHeard, x.index); });
+    const reachedEnd = complete || lastHeard >= total - 1;
+    if (!reachedEnd) out = out.filter(x => !(missing(x) && x.index > lastHeard)); // ikke nået dertil endnu
     // ord der én gang er læst rigtigt, forbliver grønne; kun de fejlede ord bedømmes igen
-    const passed = new Set(RES[id] ? RES[id].passed : []);
+    const prev = RES[id], passed = new Set(prev ? prev.passed : []);
     const okNow = {}; out.forEach(x => { okNow[x.index] = (okNow[x.index] ?? true) && x.ok; });
     out = out.map(x => passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x);
     for (const k in okNow) if (okNow[k]) passed.add(+k);
+    if (!reachedEnd && prev) { const seen = new Set(out.map(x => x.index)); prev.out.forEach(x => { if (!seen.has(x.index)) out.push(passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x); }); }
     RES[id] = { out, heard, ref, passed: [...passed] };
-    sel = -1; render();
-    const total = (await refOf(id)).w.length;
-    const left = [...Array(total).keys()].filter(k => !passed.has(k)).length;
-    st(left ? `${left} ord mangler stadig. Recitér verset igen, så bliver de grønne, når du læser dem rigtigt.` : 'Flot! Hele verset er rigtigt.');
-    if (left && out.some(x => x.notes.some(n => n.severity === 'jali'))) beep();
-    return !left;
-  } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); return false; }
-  finally { busy = false; $('mic').disabled = false; }
+    if (id === cur) { sel = -1; render(); }
+    const left = total - [...passed].filter(k => k < total).length;
+    if (!left) return 'done';
+    if (reachedEnd && out.some(x => x.notes.some(n => n.severity === 'jali'))) beep();
+    return reachedEnd ? 'errors' : 'partial';
+  } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); return 'error'; }
+  finally { busy = false; }
+}
+function report(res, id) {
+  const R = RES[id], total = R ? R.out.length : 0;
+  if (res === 'done') st(listening ? 'Flot! Verset er rigtigt. Fortsæt med næste vers.' : 'Flot! Hele verset er rigtigt.');
+  else if (res === 'errors') { const n = R.out.filter(x => !x.ok).length; st(`${n} ord er ikke rigtige endnu. Recitér verset igen${listening ? '' : ' (tryk Start)'}.`); }
 }
 
-// ---------- optagelse ----------
-let stream = null, node = null, srcN = null, bufs = [], t0 = 0, timer = null, lvl = 0, peakAll = 0;
+// ---------- lytning: tryk Start én gang; appen hører selv pauserne og tjekker verset ----------
+const WORKLET = `class Tap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}
+process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b.slice());this.n=0}}}return true}}
+registerProcessor('tap',Tap)`;
+let stream = null, node = null, srcN = null, listening = false, lvl = 0, timer = null;
+let seg = [], segOn = false, quiet = 0, loudRun = 0, floor = 0.003, pre = [], attempt = [], attemptId = 0, queue = Promise.resolve(), pendingN = 0, heardAny = 0;
+const SIL_END = 1.1; // sekunders pause, før appen tjekker
+function onBlock(d) {
+  let e = 0; for (let k = 0; k < d.length; k++) e += d[k] * d[k];
+  const rms = Math.sqrt(e / d.length), dt = d.length / AC.sampleRate;
+  lvl = rms;
+  const thr = Math.max(floor * 3, 0.002);
+  if (!segOn) {
+    pre.push(d); if (pre.length > Math.ceil(0.35 / dt)) pre.shift();
+    if (rms > thr) { if (++loudRun >= 2) { segOn = true; seg = pre.slice(); pre = []; quiet = 0; heardAny = Date.now(); } }
+    else { loudRun = 0; floor = floor * 0.98 + rms * 0.02; }
+  } else {
+    seg.push(d);
+    if (rms < thr * 0.8) quiet += dt; else { quiet = 0; heardAny = Date.now(); }
+    if (quiet >= SIL_END) { segOn = false; loudRun = 0; const s = seg; seg = []; endSegment(s); }
+  }
+}
+function endSegment(blocks) {
+  const n = blocks.reduce((s, b) => s + b.length, 0);
+  if (n / AC.sampleRate < 0.5) return;
+  const id = cur;
+  if (attemptId !== id) { attempt = []; attemptId = id; }
+  attempt.push(blocks);
+  const snap = attempt.slice(), sr = AC.sampleRate;
+  pendingN++;
+  queue = queue.then(async () => {
+    const res = await analyse(await joinTo16k(snap, sr), id, false);
+    pendingN--;
+    if (res === 'done' || res === 'errors') { if (attemptId === id) attempt = []; }
+    if (res === 'done' && id === cur) { report(res, id); if (cur < CUM[114]) go(cur + 1, true); }
+    else report(res, id);
+  });
+}
+async function joinTo16k(segs, sr) {
+  const gap = Math.round(0.25 * sr);
+  let n = 0; segs.forEach(s => s.forEach(b => n += b.length)); n += gap * segs.length;
+  const buf = new AudioBuffer({ length: Math.max(1, n), numberOfChannels: 1, sampleRate: sr });
+  const ch = buf.getChannelData(0); let o = 0;
+  segs.forEach(s => { s.forEach(b => { ch.set(b, o); o += b.length; }); o += gap; });
+  return toMono16k(buf);
+}
 async function start() {
-  if (busy) return;
   loadModel();
   try {
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
@@ -396,41 +450,51 @@ async function start() {
     if (AC) { try { AC.close(); } catch (e) {} }
     AC = new (window.AudioContext || window.webkitAudioContext)();
     await AC.resume();
+    srcN = AC.createMediaStreamSource(stream);
+    if (AC.audioWorklet) {
+      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+      await AC.audioWorklet.addModule(url);
+      node = new AudioWorkletNode(AC, 'tap');
+      node.port.onmessage = ev => onBlock(ev.data);
+      srcN.connect(node);
+    } else {
+      node = AC.createScriptProcessor(2048, 1, 1);
+      node.onaudioprocess = ev => onBlock(new Float32Array(ev.inputBuffer.getChannelData(0)));
+      srcN.connect(node); node.connect(AC.destination);
+    }
   } catch (e) { st('Mikrofonen kunne ikke startes: ' + esc(e.message)); return; }
-  bufs = []; lvl = 0; peakAll = 0;
-  srcN = AC.createMediaStreamSource(stream);
-  node = AC.createScriptProcessor(4096, 1, 1);
-  node.onaudioprocess = ev => { const d = new Float32Array(ev.inputBuffer.getChannelData(0)); bufs.push(d); let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); lvl = m; peakAll = Math.max(peakAll, m); };
-  srcN.connect(node); node.connect(AC.destination);
-  rec = true; t0 = Date.now();
+  listening = true; rec = true; seg = []; segOn = false; pre = []; attempt = []; attemptId = cur; floor = 0.003; heardAny = 0;
+  const t0 = Date.now();
   $('mic').textContent = '■ Stop'; $('mic').classList.add('rec');
   const tick = () => {
-    const s = Math.floor((Date.now() - t0) / 1000);
-    const bar = `<span style="display:inline-block;vertical-align:middle;width:80px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-start:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
-    const warn = s >= 3 && (!bufs.length || peakAll < 0.002) ? '<br>Jeg får ingen lyd fra mikrofonen. Tryk Stop og prøv igen.' : '';
-    st(`<span class="dot"></span>Optager… ${s} s ${bar}${warn}`); if (s >= 120) stop();
+    if (!listening) return;
+    const bar = `<span style="display:inline-block;vertical-align:middle;width:70px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-end:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
+    const what = busy || pendingN ? 'Tjekker…' : segOn ? 'Hører dig…' : 'Lytter. Recitér det markerede vers.';
+    const warn = Date.now() - t0 > 4000 && !heardAny && lvl < 0.0005 ? ' Jeg får ingen lyd fra mikrofonen.' : '';
+    if (!/Flot|ikke rigtige|galt/.test($('state').textContent) || segOn || busy) st(`${bar}<span class="dot"></span>${what}${warn}`);
   };
-  tick(); timer = setInterval(tick, 500);
+  tick(); timer = setInterval(tick, 300);
 }
 async function stop() {
-  if (!rec) return;
-  rec = false; clearInterval(timer);
+  if (!listening) return;
+  listening = false; rec = false; clearInterval(timer);
   try { srcN.disconnect(); node.disconnect(); } catch (e) {}
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  $('mic').textContent = '● Optag'; $('mic').classList.remove('rec');
-  const n = bufs.reduce((s, b) => s + b.length, 0);
-  const buf = AC.createBuffer(1, Math.max(1, n), AC.sampleRate);
-  const ch = buf.getChannelData(0); let o = 0; for (const b of bufs) { ch.set(b, o); o += b.length; }
-  bufs = [];
-  const fine = await analyse(await toMono16k(buf));
-  if (fine) setTimeout(() => { if (!rec && !busy && cur < CUM[114]) go(cur + 1); }, 1500);
+  $('mic').textContent = '● Start'; $('mic').classList.remove('rec');
+  st(pendingN ? 'Tjekker…' : '');
+  if (segOn && seg.length) { segOn = false; const s = seg; seg = []; endSegment(s); }
+  // det, der er læst af verset, bedømmes nu som færdigt
+  queue = queue.then(async () => {
+    if (attempt.length && attemptId === cur) { const id = cur; const res = await analyse(await joinTo16k(attempt, AC.sampleRate), id, true); attempt = []; report(res, id); }
+    else if (!/Flot|ikke rigtige/.test($('state').textContent)) st('');
+  });
 }
 $('mic').onclick = () => rec ? stop() : start();
 $('fileB').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0]; if (!f) return;
   $('info').close();
-  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); await analyse(await toMono16k(await AC.decodeAudioData(await f.arrayBuffer()))); }
+  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); const id = cur; report(await analyse(await toMono16k(await AC.decodeAudioData(await f.arrayBuffer())), id, true), id); }
   catch (e) { st('Kunne ikke læse lydfilen: ' + esc(e.message)); }
   $('file').value = '';
 };
@@ -446,7 +510,7 @@ $('sura').onchange = () => go(CUM[+$('sura').value] + 1);
 $('from').onchange = () => go(CUM[+$('sura').value] + +$('from').value);
 $('prev').onclick = () => go(cur - 1);
 $('next').onclick = () => go(cur + 1);
-$('reset').onclick = () => { if (rec || busy) return; for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
+$('reset').onclick = () => { attempt = []; for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
 $('infoB').onclick = () => $('info').showModal(); $('infoX').onclick = () => $('info').close();
 $('info').onclick = e => { if (e.target === $('info')) $('info').close(); };
 
