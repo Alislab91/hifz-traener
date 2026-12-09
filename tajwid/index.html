@@ -273,9 +273,18 @@ async function go(id, auto) {
   render();
   getRef(su);
 }
+// ord-for-ord-oplæsning (Quran.com's ord-lyd), tryk på et ord
+const wbw = new Audio(); let wbwOn = false;
+wbw.onplay = () => { wbwOn = true; }; wbw.onended = wbw.onpause = () => { setTimeout(() => { wbwOn = false; }, 300); };
+function say(s, a, k) {
+  const n = x => String(x).padStart(3, '0'), f = `${n(s)}_${n(a)}_${n(k)}.mp3`;
+  wbw.onerror = () => { if (!wbw.src.includes('verses.quran.com')) { wbw.src = 'https://verses.quran.com/wbw/' + f; wbw.play().catch(() => {}); } };
+  wbw.src = 'https://audio.qurancdn.com/wbw/' + f; wbw.play().catch(() => {});
+}
 $('text').onclick = e => {
   const el = e.target.closest('.w'); if (!el) return;
   const w = words[+el.dataset.i];
+  { const su = suOf(w.id); say(su + 1, w.id - CUM[su], w.k + 1); }
   if (w.id !== cur) { go(w.id); return; }
   sel = w.k; render();
   const li = document.querySelector(`.notes li[data-k="${sel}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -404,6 +413,7 @@ let stream = null, node = null, srcN = null, listening = false, lvl = 0, timer =
 let seg = [], segOn = false, quiet = 0, loudRun = 0, floor = 0.003, pre = [], attempt = [], attemptId = 0, queue = Promise.resolve(), pendingN = 0, heardAny = 0;
 const SIL_END = 1.1; // sekunders pause, før appen tjekker
 function onBlock(d) {
+  if (wbwOn) return; // ord-oplæsningen må ikke høres som recitation
   let e = 0; for (let k = 0; k < d.length; k++) e += d[k] * d[k];
   const rms = Math.sqrt(e / d.length), dt = d.length / AC.sampleRate;
   lvl = rms;

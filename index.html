@@ -337,6 +337,15 @@ $('reset').onclick=()=>{resetRec();$('state').textContent=''};
 $('hint').onclick=()=>{const el=$('text').querySelector('.w.p');if(el){hints.add(+el.dataset.i);render()}};
 $('prev').onclick=()=>{view--;render()};$('next').onclick=()=>{view++;render()};
 $('inp').addEventListener('input',later);
+// ord-for-ord-oplæsning (Quran.com's ord-lyd), tryk på et ord
+const wbw = new Audio(); let wbwOn = false;
+wbw.onplay = () => { wbwOn = true; }; wbw.onended = wbw.onpause = () => { setTimeout(() => { wbwOn = false; }, 300); };
+function say(s, a, k) {
+  const n = x => String(x).padStart(3, '0'), f = `${n(s)}_${n(a)}_${n(k)}.mp3`;
+  wbw.onerror = () => { if (!wbw.src.includes('verses.quran.com')) { wbw.src = 'https://verses.quran.com/wbw/' + f; wbw.play().catch(() => {}); } };
+  wbw.src = 'https://audio.qurancdn.com/wbw/' + f; wbw.play().catch(() => {});
+}
+$('text').addEventListener('click',e=>{const el=e.target.closest('.w');if(!el)return;const i=+el.dataset.i,w=words[i];let k=1;for(let x=i-1;x>=0&&words[x].id===w.id;x--)k++;const su=w.id>CUM[CUM.length-1]?0:(()=>{let u=0;while(CUM[u+1]<w.id)u++;return u})();say(su+1,w.id-CUM[su],k)});
 
 // ---- mikrofon (Web Speech API, Safari/Chrome) ----
 // Ny genkender for hvert tryk på Start (iOS kan ikke genstarte en gammel), gamle hændelser ignoreres.
