@@ -55,6 +55,7 @@ button[hidden]{display:none}
 .w.fx{color:var(--ink);text-decoration:underline 2px var(--bad);text-underline-offset:6px}
 .w.flash{animation:fl .3s 3;border-radius:6px}
 @keyframes fl{50%{background:var(--badbg);box-shadow:0 0 0 3px var(--bad)}}
+.w.cx{color:var(--ink)}
 .w.hint{color:var(--acc);opacity:.8}
 .tjb{height:44px}.tjb[aria-pressed=true]{background:var(--ink);color:var(--page)}
 .tj .w.ok{color:var(--ink)}
@@ -143,7 +144,7 @@ body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
 <script>
 {
 const $=id=>document.getElementById(id);
-let fromWant=0,seen=new Set(),commit={st:null,heard:null,p:0},prevErr=0,snd=false,AC=null,TJ=null,tj=false,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
+let CX=0,fromWant=0,seen=new Set(),commit={st:null,heard:null,p:0},prevErr=0,snd=false,AC=null,TJ=null,tj=false,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
 
 // ---- normalisering ----
 const STRIP=/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
@@ -214,12 +215,14 @@ function build(){
   if(CUM.length<2){Q.forEach(x=>CUM.push(CUM[CUM.length-1]+x[2].length))}
   const startId=CUM[si]+f;let endId=CUM[si+1];
   if(toJuz!==null){endId=toJuz<29?CUM[JUZ[toJuz+1][0]-1]+JUZ[toJuz+1][1]-1:CUM[114]}
-  words=[];let su=0;
-  for(let id=startId;id<=endId;id++){while(CUM[su+1]<id)su++;const vi=id-CUM[su]-1,v=Q[su][2][vi],first=words.length;
+  // vis hele siden: begynd ved sidens første vers; versene før det valgte er kun til at se (cx)
+  const pgStart=PAGES[pageOf(startId)-1];words=[];let su=0;
+  for(let id=pgStart;id<=endId;id++){while(CUM[su+1]<id)su++;const vi=id-CUM[su]-1,v=Q[su][2][vi],first=words.length;
     let off=0;for(const t of v.split(/([  ]+)/)){const L=[...t].length;if(!t.trim()){off+=L;continue}const n=norm(t);
       if(!n&&words.length>first){words[words.length-1].t+=' '+t;off+=L;continue}
-      if(!n){off+=L;continue}words.push({t,n,s:skel(n),a:0,pg:pageOf(id),id,o:off,su:(vi===0||id===startId)&&words.length===first?su:-1});off+=L}
+      if(!n){off+=L;continue}words.push({t,n,s:skel(n),a:0,pg:pageOf(id),id,o:off,su:(vi===0||id===pgStart)&&words.length===first?su:-1,cx:id<startId});off+=L}
     if(words.length>first)words[words.length-1].a=vi+1}
+  CX=words.findIndex(w=>!w.cx);if(CX<0)CX=0;
   resetRec();
 }
 function resetRec(){prevErr=0;commit={st:null,heard:null,p:0};seen=new Set();lastCur=-1;view=words.length?words[0].pg:0;finalTxt='';partial='';$('inp').value='';$('live').textContent='';hints=new Set();render()}
@@ -244,7 +247,7 @@ function align(rec,w0){
 // Følger reciteren ord for ord. Hopper man tilbage (gentager fra et tidligere ord),
 // nulstilles ordene efter springet, så man kan læse videre derfra.
 function track(rec,init){
-  const N=words.length,st=init&&init.st?init.st.slice():new Array(N).fill('p'),heard=init&&init.heard?init.heard.slice():new Array(N).fill('');let p=init?init.p||0:0;const miss=init&&init.miss?init.miss.slice():new Array(N).fill(0);
+  const N=words.length,st=init&&init.st?init.st.slice():words.map(w=>w.cx?'cx':'p'),heard=init&&init.heard?init.heard.slice():new Array(N).fill('');let p=init&&init.st?init.p:CX;const miss=init&&init.miss?init.miss.slice():new Array(N).fill(0);
   const m=(i,j)=>i>=0&&i<N&&j<rec.length&&same(words[i],rec[j]);
   const mn=(i,j)=>i>=0&&i<N&&j<rec.length&&near(words[i],rec[j]);
   const cat=(i,j)=>i+1<N&&j<rec.length&&same({n:words[i].n+words[i+1].n,s:words[i].s+words[i+1].s},rec[j]);
@@ -257,7 +260,7 @@ function track(rec,init){
     if(p<N&&mn(p,j)&&(!has2||mn(p+1,j+1)||m(p+1,j+1)||p+1>=N)){st[p]='ok';p++;continue} // næsten rigtigt + næste passer
     // gentagelse: hop tilbage til et tidligere ord (to ord i træk skal passe, eller sidste ord)
     let back=-1;
-    if(has2)for(let b=p-1;b>=Math.max(0,p-60);b--){if(m(b,j)&&m(b+1,j+1)){back=b;break}}
+    if(has2)for(let b=p-1;b>=Math.max(CX,p-60);b--){if(m(b,j)&&m(b+1,j+1)){back=b;break}}
     if(back>=0){for(let x=back;x<p;x++){if(st[x]!=='ok'){st[x]='p';heard[x]=''}}st[back]='ok';p=back+1;continue}
     if(p>=N)continue;
     if(!has2)continue; // vent på næste ord før vi dømmer
@@ -276,7 +279,7 @@ function render(){
   const {st,heard,p:pos,miss}=track(rec,commit);
   st.forEach((s,i)=>{if(s==='ok')seen.add(i);else if(s==='p'&&seen.has(i))st[i]='ok'});
   let last=Math.min(pos,words.length)-1;
-  let c={ok:0,bad:0,sk:0,p:0};const errs=[];
+  let c={ok:0,bad:0,sk:0,p:0,cx:0};const errs=[];
   const cur=Math.min(last+1,words.length-1),cp=words[cur].pg;if(cp!==lastCur){lastCur=cp;view=cp}
   const p0=words[0].pg,p1=words[words.length-1].pg;view=Math.max(p0,Math.min(p1,view));
   let html='';words.forEach((w,i)=>{let s=st[i];if(s==='p'&&hints.has(i))s='hint';c[s==='hint'?'p':s]++;
