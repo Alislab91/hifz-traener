@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hifz">
+<title>Hifz-træner</title>
+<meta name="claude:search" content="En øve-app til at recitere Koranen udenad: vælg en surah, recitér højt eller med tastaturets diktering, og appen sammenligner ordene med teksten. Rigtige ord vises grønt, forkerte rødt og oversprungne gult, med en liste over fejl. Ligner en mushaf-side der udfyldes mens man reciterer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: rolig, respektfuld, præcis; et øveværktøj, ikke en plakat.
+IDEA: en mushaf-side der fyldes ud ord for ord, mens man reciterer udenad.
+PICTURE: selve teksten, stort og højre-til-venstre, med farvede ord.
+COLOUR and TYPE: hvidt papir og sort blæk, dyb petroleum som accent, rød for fejl, okker for spring; Amiri Quran + Figtree.
+LAYOUT: smal kontrolbjælke, siden i midten, fejl-liste under; én kolonne på telefon.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f2,#101413);--page:light-dark(#ffffff,#182020);--ink:light-dark(#151a19,#e8eeec);--mute:light-dark(#66706d,#93a19d);
+--line:light-dark(#dde2df,#2a3533);--acc:light-dark(#0b5d5a,#4fc2b8);--ok:light-dark(#0b6b4f,#5fd3a4);--bad:light-dark(#c0362c,#ff7b6e);--skip:light-dark(#a86a00,#f2b544);
+--badbg:light-dark(#fde8e5,#3a1d1a);--skipbg:light-dark(#fff3d6,#3a2d10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 48px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:62ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+select,input[type=number]{font:16px Figtree,sans-serif;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--page);color:var(--ink)}
+select{max-width:260px}input[type=number]{width:84px}
+button{font:600 16px Figtree,sans-serif;height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--page);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#062322)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[hidden]{display:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;height:42px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--page)}
+.page{background:var(--page);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,36px);box-shadow:0 1px 0 var(--line),0 12px 30px -18px rgb(0 0 0/.25)}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap}
+.shead .ar{font:28px/1.2 "Amiri Quran",serif}
+.stats{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.stats b{font-size:18px;color:var(--ink)}
+#text{direction:rtl;text-align:justify;font:clamp(24px,4.6vw,32px)/2.25 "Amiri Quran","Amiri",serif;min-height:180px;word-spacing:2px}
+.w{padding:0 2px;border-radius:6px;transition:color .25s,background .25s}
+.w.p{color:var(--mute);opacity:.45}
+.hide .w.p{color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat;opacity:1;user-select:none}
+.w.ok{color:var(--ok)}
+.w.bad{color:var(--bad);background:var(--badbg)}
+.w.sk{color:var(--skip);background:var(--skipbg);text-decoration:line-through 1px}
+.w.hint{color:var(--acc);opacity:.8}
+.w.cur{box-shadow:inset 0 -3px 0 var(--acc)}
+.ay{font-size:.7em;color:var(--acc);margin:0 4px}
+.rec{margin-top:16px;display:grid;gap:10px}
+textarea{width:100%;min-height:90px;font:22px/1.7 "Amiri Quran",serif;direction:rtl;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.live{direction:rtl;font:20px/1.6 "Amiri Quran",serif;color:var(--mute);min-height:1.6em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.state{font-size:14px;color:var(--mute)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-inline-end:6px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}.w{transition:none}}
+h2{font-size:20px;margin:28px 0 8px}
+.errs{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.errs li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--page);font-size:15px}
+.errs .ar{font:22px/1.4 "Amiri Quran",serif;direction:rtl}
+.tag{font-size:13px;font-weight:700;padding:1px 8px;border-radius:99px}
+.tag.bad{background:var(--badbg);color:var(--bad)}.tag.sk{background:var(--skipbg);color:var(--skip)}
+.note{font-size:14px;color:var(--mute);border-inline-start:3px solid var(--line);padding:4px 12px;margin-top:22px}
+.note p{margin:6px 0}
+#load{color:var(--mute);font-size:15px}
+@media(max-width:600px){.bar>*{flex:1 1 140px}select{max-width:none;width:100%}.seg{width:100%}.seg button{flex:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Hifz-træner</h1>
+<p class="sub">Vælg en surah, recitér udenad, og se ord for ord hvad der var rigtigt, forkert eller sprunget over.</p>
+
+<div class="bar">
+  <label class="f">Surah<select id="sura" disabled><option>Indlæser…</option></select></label>
+  <label class="f">Fra vers<input id="from" type="number" min="1" value="1" inputmode="numeric"></label>
+  <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
+</div>
+
+<div class="page">
+  <div class="shead"><span class="ar" id="sname"></span>
+    <div class="stats"><span><b id="sOk">0</b> rigtige</span><span><b id="sBad">0</b> forkerte</span><span><b id="sSk">0</b> sprunget over</span><span><b id="sLeft">0</b> tilbage</span></div>
+  </div>
+  <div id="text"><span id="load">Henter Koran-teksten…</span></div>
+
+  <div class="rec">
+    <div class="row">
+      <button class="pri" id="mic" hidden>● Start recitation</button>
+      <button id="hint">Vis næste ord</button>
+      <button id="reset">Start forfra</button>
+      <span class="state" id="state"></span>
+    </div>
+    <div class="live" id="live" aria-live="polite"></div>
+    <label class="f" for="inp" id="inpLbl">Recitér med tastaturets mikrofon, eller skriv</label>
+    <textarea id="inp" dir="rtl" lang="ar" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="بسم الله…"></textarea>
+  </div>
+</div>
+
+<h2>Fejl</h2>
+<ul class="errs" id="errs"><li>Ingen fejl endnu.</li></ul>
+
+<div class="note">
+  <p><b>Mikrofon:</b> tryk “Start recitation” og tillad mikrofonen. På iPhone skal Siri eller diktering være slået til (Indstillinger › Generelt › Tastatur › Slå diktering til). En ekstern mikrofon (AirPods, headset) bruges automatisk, når den er tilsluttet.</p>
+  <p>Appen tjekker kun ordene, ikke tajwid, udtale eller makharij. Talegenkendelse er lavet til almindelig tale, så langsom, tydelig recitation virker bedst, og enkelte ord kan blive markeret forkert selvom du sagde dem rigtigt.</p>
+  <p>Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0).</p>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
+
+// ---- normalisering ----
+const STRIP=/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
+function norm(s){
+  return s.replace(STRIP,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي')
+   .replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ء/g,'')
+   .replace(/[^ء-ي]/g,'');
+}
+const skel=s=>s.replace(/ا/g,'');
+function lev(a,b){
+  if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  let p=Array.from({length:n+1},(_,j)=>j),c=new Array(n+1);
+  for(let i=1;i<=m;i++){c[0]=i;for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));[p,c]=[c,p]}
+  return p[n];
+}
+function same(e,r){
+  if(e.n===r)return true;
+  const a=e.s,b=skel(r);if(a===b)return true;
+  const L=Math.max(a.length,b.length);if(L<=2)return false;
+  return lev(a,b)/L<=(L<=4?0.2:L<=6?0.2:0.3);
+}
+function tokens(t){
+  const out=norm2(t);
+  // "يا أيها" -> ét ord som i Uthmani-teksten
+  const r=[];for(let i=0;i<out.length;i++){if(out[i]==='يا'&&out[i+1]&&out[i+1].startsWith('اي')){r.push(out[i]+out[i+1]);i++}else r.push(out[i])}
+  return r;
+}
+function norm2(t){return t.split(/[\s،.,!?؟]+/).map(norm).filter(Boolean)}
+
+// ---- data ----
+async function load(){
+  try{
+    const res=await fetch('quran.json');const total=1351386;const rd=res.body.getReader();let got=0,parts=[];
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent='Henter Koran-teksten… '+Math.min(99,Math.round(got/total*100))+' %'}
+    const blob=new Blob(parts);Q=JSON.parse(await blob.text());
+  }catch(e){$('load').textContent='Kunne ikke hente teksten. Prøv at genindlæse siden.';return}
+  const sel=$('sura');
+  sel.innerHTML=Q.map((s,i)=>`<option value="${i}">${i+1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
+  let saved={};try{saved=JSON.parse(localStorage.getItem('hifz')||'{}')}catch(e){}
+  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);
+  sel.disabled=false;build();
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function build(){
+  const si=+$('sura').value,s=Q[si];let f=Math.max(1,Math.min(s[2].length,+$('from').value||1));$('from').value=f;$('from').max=s[2].length;
+  try{localStorage.setItem('hifz',JSON.stringify({s:si,f,h:hide}))}catch(e){}
+  $('sname').textContent=s[0];words=[];
+  s[2].forEach((v,vi)=>{if(vi+1<f)return;
+    for(const t of v.split(/[  ]+/)){if(!t)continue;const n=norm(t);
+      if(!n&&words.length){words[words.length-1].t+=' '+t;continue}
+      if(!n)continue;words.push({t,n,s:skel(n),a:0})}
+    if(words.length)words[words.length-1].a=vi+1});
+  resetRec();
+}
+function resetRec(){finalTxt='';partial='';$('inp').value='';$('live').textContent='';hints=new Set();render()}
+
+// ---- justering (Needleman-Wunsch, gratis start/slut) ----
+function align(rec){
+  const m=rec.length,n=Math.min(words.length,m*2+40);
+  const D=[],B=[];for(let i=0;i<=n;i++){D.push(new Float32Array(m+1));B.push(new Uint8Array(m+1))}
+  for(let i=1;i<=n;i++){D[i][0]=i;B[i][0]=1}
+  for(let j=1;j<=m;j++){D[0][j]=j*0.5;B[0][j]=2}
+  for(let i=1;i<=n;i++){const e=words[i-1];for(let j=1;j<=m;j++){
+    const ok=same(e,rec[j-1]);let best=D[i-1][j-1]+(ok?0:1),b=ok?3:4;
+    const del=D[i-1][j]+1;if(del<best){best=del;b=1}
+    const ins=D[i][j-1]+1;if(ins<best){best=ins;b=2}
+    D[i][j]=best;B[i][j]=b}}
+  let bi=0;for(let i=0;i<=n;i++)if(D[i][m]<D[bi][m]||(D[i][m]===D[bi][m]&&i>bi&&B[i][m]!==1))bi=i;
+  const st=new Array(words.length).fill('p'),heard=new Array(words.length).fill('');let i=bi,j=m;
+  while(i>0||j>0){const b=B[i][j];if(b===3||b===4){st[i-1]=b===3?'ok':'bad';heard[i-1]=rec[j-1];i--;j--}else if(b===1){st[i-1]='sk';i--}else j--}
+  return {st,heard};
+}
+
+function render(){
+  pending=false;if(!words.length)return;
+  const rec=tokens((finalTxt+' '+partial+' '+$('inp').value).trim());
+  const {st,heard}=rec.length?align(rec):{st:words.map(()=>'p'),heard:[]};
+  let last=-1;st.forEach((s,i)=>{if(s!=='p')last=i});
+  let c={ok:0,bad:0,sk:0,p:0};const errs=[];
+  $('text').innerHTML=words.map((w,i)=>{let s=st[i];if(s==='p'&&hints.has(i))s='hint';c[s==='hint'?'p':s]++;
+    if(s==='bad')errs.push({i,k:'bad',h:heard[i]});if(s==='sk')errs.push({i,k:'sk'});
+    return `<span class="w ${s}${i===last+1?' cur':''}">${esc(w.t)}</span>${w.a?`<span class="ay">﴿${w.a.toLocaleString('ar-EG')}﴾</span>`:''} `}).join('');
+  $('text').classList.toggle('hide',hide);
+  $('sOk').textContent=c.ok;$('sBad').textContent=c.bad;$('sSk').textContent=c.sk;$('sLeft').textContent=c.p;
+  const verseOf=i=>{for(let k=i;k<words.length;k++)if(words[k].a)return words[k].a;return ''};
+  $('errs').innerHTML=errs.length?errs.map(e=>`<li><span class="tag ${e.k}">${e.k==='bad'?'Forkert':'Sprunget over'}</span><span>vers ${verseOf(e.i)}:</span><span class="ar">${esc(words[e.i].t)}</span>${e.k==='bad'?`<span>hørt som</span><span class="ar">${esc(e.h)}</span>`:''}</li>`).join(''):'<li>Ingen fejl endnu.</li>';
+  if(c.p===0&&rec.length)$('state').textContent=c.bad+c.sk===0?'Hele surahen rigtig. Barakallahu fik!':'Færdig. Se fejlene herunder.';
+}
+const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
+
+// ---- kontroller ----
+function setHide(h){hide=h;$('mHide').setAttribute('aria-pressed',h);$('mShow').setAttribute('aria-pressed',!h);if(Q){try{localStorage.setItem('hifz',JSON.stringify({s:+$('sura').value,f:+$('from').value,h}))}catch(e){}}render()}
+$('mHide').onclick=()=>setHide(true);$('mShow').onclick=()=>setHide(false);
+$('sura').onchange=()=>{$('from').value=1;build()};$('from').onchange=build;
+$('reset').onclick=()=>{resetRec();$('state').textContent=''};
+$('hint').onclick=()=>{const el=[...$('text').querySelectorAll('.w')].findIndex(e=>e.classList.contains('p'));if(el>=0){hints.add(el);render()}};
+$('inp').addEventListener('input',later);
+
+// ---- mikrofon (Web Speech API, Safari/Chrome) ----
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,sess='';
+function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start recitation';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg||'')}
+if(SR){$('mic').hidden=false;$('inpLbl').textContent='Eller skriv / brug tastaturets mikrofon'}
+function startSR(){
+  sr=new SR();sr.lang='ar-SA';sr.continuous=true;sr.interimResults=true;sess='';
+  sr.onresult=ev=>{let f='',p='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=' '+t;else p+=' '+t}
+    sess=f;partial=(f+' '+p).trim();$('live').textContent=p.trim();later()};
+  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setUI(false,'Mikrofonen er ikke tilladt. Tillad den i Safari (aA › Webstedsindstillinger) eller slå Siri/diktering til.')}
+    else if(e.error==='language-not-supported'){want=false;setUI(false,'Arabisk talegenkendelse er ikke tilgængelig på denne enhed.')}};
+  sr.onend=()=>{finalTxt+=' '+sess;sess='';partial='';$('live').textContent='';later();if(want){try{startSR()}catch(e){want=false;setUI(false)}}else setUI(false)};
+  sr.start();setUI(true);
+}
+$('mic').onclick=()=>{if(!SR)return;if(want){want=false;try{sr.stop()}catch(e){}return}want=true;try{startSR()}catch(e){want=false;setUI(false,'Kunne ikke starte mikrofonen.')}};
+const oldReset=$('reset').onclick;$('reset').onclick=()=>{if(want){want=false;try{sr.abort()}catch(e){}}sess='';oldReset()};
+
+load();
+}
+</script>
+</body>
+</html>
