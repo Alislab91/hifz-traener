@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hifz">
-<title>Hifz og Tajweed</title>
+<title>Hifz og Tajwed</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -134,13 +134,13 @@ body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-beh
 <body>
 <div class="wrap">
 
-<div class="mode" role="group" aria-label="Øvelse"><button id="mHifz" aria-pressed="false">Hifz (udenad)</button><button id="mTaj" aria-pressed="true">Tajweed</button></div>
+<div class="mode" role="group" aria-label="Øvelse"><button id="mHifz" aria-pressed="false">Hifz (udenad)</button><button id="mTaj" aria-pressed="true">Tajwed</button></div>
 <div class="bar">
   <label class="f"><select id="juz" aria-label="Juz"><option value="">Vælg juz</option></select></label>
   <label class="f"><select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select></label>
   <label class="f"><select id="from" aria-label="Vers"><option value="1">1</option></select></label>
   <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="false">Skjul tekst</button><button id="mShow" aria-pressed="true">Vis tekst</button></div>
-  <button id="tjB" aria-pressed="false" class="tjb">Tajweed</button>
+  <button id="tjB" aria-pressed="false" class="tjb">Tajwed</button>
   <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
   <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
 </div>
@@ -160,17 +160,17 @@ body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-beh
 <h2>Bemærkninger</h2>
 <ul class="notes" id="notes"><li>Recitér det markerede vers for at få bemærkninger.</li></ul>
 <details id="phD" hidden><summary>Hvad modellen hørte (fonetisk)</summary><p>Hørt:</p><div class="ph" id="phH"></div><p>Forventet:</p><div class="ph" id="phE"></div></details>
-<div class="stats bottom"><span><b id="sOk">0</b> fine</span><span><b id="sKh">0</b> tajweed</span><span><b id="sJa">0</b> fejl</span><span><b id="sDone">0</b> vers tjekket</span></div>
+<div class="stats bottom"><span><b id="sOk">0</b> fine</span><span><b id="sKh">0</b> tajwed</span><span><b id="sJa">0</b> fejl</span><span><b id="sDone">0</b> vers tjekket</span></div>
 
 <dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
 <div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
 <div class="note">
-  <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk “Start” én gang og recitér. Appen lytter hele tiden: når du holder en lille pause (ca. 1 sekund), tjekker den det, du har læst, mens du kan fortsætte. Ordene bliver farvet: grøn er fint, orange er en tajweed-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Når alle ord i verset er grønne, går appen selv videre til næste vers, så du bare kan fortsætte med at recitere. Ord du har læst rigtigt, forbliver grønne. Tryk “Stop”, når du er færdig.</p>
+  <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk “Start” én gang og recitér. Appen lytter hele tiden: når du holder en lille pause (ca. 1 sekund), tjekker den det, du har læst, mens du kan fortsætte. Ordene bliver farvet: grøn er fint, orange er en tajwed-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Når alle ord i verset er grønne, går appen selv videre til næste vers, så du bare kan fortsætte med at recitere. Ord du har læst rigtigt, forbliver grønne. Tryk “Stop”, når du er færdig.</p>
   <p>Tryk på et andet vers på siden for at vælge det. “Forfra” sletter resultaterne.</p>
   <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server. Lyden sendes ingen steder hen. Stop helst ved waqf-tegnene, hvis du trækker vejret midt i et langt vers.</p>
   <p>Modellen kan tage fejl og erstatter ikke en lærer.</p>
   <p><button id="fileB" type="button" style="height:36px;font-size:14px">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden></p>
-  <p>Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajweed-farver fra @quran.ws/tajwid-annotations (CC BY 4.0).</p>
+  <p>Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwed-farver fra @quran.ws/tajwid-annotations (CC BY 4.0).</p>
 </div>
 </dialog>
 </div>
@@ -302,7 +302,7 @@ function showNotes() {
   const items = [];
   R.out.forEach(x => {
     const madd = x.madd.map(m => `<span class="tag md">${esc(m.name.da)}: ${m.heard}</span>`).join('');
-    x.notes.forEach(n => items.push(`<li data-k="${x.index}" class="${x.index === sel ? 'sel' : ''}"><span class="ar">${esc(D(x.word))}</span> <span class="tag ${n.severity === 'jali' ? 'ja' : 'kh'}">${n.severity === 'jali' ? 'fejl' : 'tajweed'}</span><span class="m">${esc(n.msg.da)}</span><span class="ma">${esc(n.msg.ar)}</span></li>`));
+    x.notes.forEach(n => items.push(`<li data-k="${x.index}" class="${x.index === sel ? 'sel' : ''}"><span class="ar">${esc(D(x.word))}</span> <span class="tag ${n.severity === 'jali' ? 'ja' : 'kh'}">${n.severity === 'jali' ? 'fejl' : 'tajwed'}</span><span class="m">${esc(n.msg.da)}</span><span class="ma">${esc(n.msg.ar)}</span></li>`));
     if (x.index === sel && (madd || !x.notes.length)) items.push(`<li data-k="${x.index}" class="sel"><span class="ar">${esc(D(x.word))}</span> ${x.notes.length ? '' : '<span class="tag md">fint</span>'} ${madd}</li>`);
   });
   $('notes').innerHTML = items.join('') || '<li>Ingen bemærkninger til dette vers. Flot!</li>';
@@ -314,7 +314,7 @@ $('notes').onclick = e => { const li = e.target.closest('li[data-k]'); if (!li) 
 function loadModel() {
   if (modelP) return modelP;
   modelP = (async () => {
-    st('Henter tajweed-modellen (23 MB, kun første gang)…'); prog(0);
+    st('Henter tajwed-modellen (23 MB, kun første gang)…'); prog(0);
     const res = await fetch('model/model-int8.onnx');
     const total = +res.headers.get('content-length') || 23173931;
     const rd = res.body.getReader(); const parts = []; let got = 0;
