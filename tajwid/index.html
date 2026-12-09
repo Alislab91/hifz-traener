@@ -5,146 +5,294 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tajwid">
 <title>Tajwid-prøve</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 @font-face{font-family:'DigitalKhatt';src:url(../fonts/digitalkhatt.otf) format('opentype');font-display:swap}
-:root{color-scheme:light;--ink:#151a19;--mute:#66706d;--line:#dde2df;--acc:#0b5d5a;--ok:#0b6b4f;--bad:#c0362c;--warn:#a86a00;--badbg:#fde8e5;--warnbg:#fff3d6;--okbg:#e4f4ec}
+/*
+VOICE: rolig, respektfuld, præcis; et øveværktøj, ikke en plakat.
+IDEA: en mushaf-side der fyldes ud ord for ord, mens man reciterer udenad.
+PICTURE: selve teksten, stort og højre-til-venstre, med farvede ord.
+COLOUR and TYPE: hvidt papir og sort blæk, dyb petroleum som accent, rød for fejl, okker for spring; Amiri Quran + Figtree.
+LAYOUT: smal kontrolbjælke, siden i midten, fejl-liste under; én kolonne på telefon.
+*/
+:root{color-scheme:light;
+--bg:#ffffff;--page:light-dark(#ffffff,#182020);--ink:light-dark(#151a19,#e8eeec);--mute:light-dark(#66706d,#93a19d);
+--line:light-dark(#dde2df,#2a3533);--acc:light-dark(#0b5d5a,#4fc2b8);--ok:light-dark(#0b6b4f,#5fd3a4);--bad:light-dark(#c0362c,#ff7b6e);--skip:light-dark(#a86a00,#f2b544);
+--okbg:light-dark(#e4f4ec,#173528);--badbg:light-dark(#fde8e5,#3a1d1a);--skipbg:light-dark(#fff3d6,#3a2d10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
-.wrap{max-width:820px;margin:0 auto;padding:10px max(3vw,8px) 24px}
-.bar{display:flex;gap:8px;align-items:end;margin-bottom:10px}
-label.f{display:grid;gap:2px;font-size:12px;color:var(--mute);font-weight:600;flex:1}
-label.f.v{flex:0 0 96px}
-select{font:16px Figtree,sans-serif;height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
-button{font:600 16px Figtree,sans-serif;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-button.rec{background:var(--bad);border-color:var(--bad);color:#fff}
-button:disabled{opacity:.4}
-.badge{font-size:12px;color:var(--mute);margin:0 0 6px}
-.page{border:1px solid var(--line);border-radius:14px;padding:14px 10px}
-#text{direction:rtl;text-align:justify;text-align-last:center;font:min(calc((100vw - 22px) / 15),38px)/2 "DigitalKhatt","Amiri Quran",serif;min-height:100px}
-.w{padding:0 2px;border-radius:6px;cursor:pointer}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 48px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:62ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+select,input[type=number]{font:16px Figtree,sans-serif;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--page);color:var(--ink)}
+select{max-width:260px}input[type=number]{width:84px}
+button{font:600 16px Figtree,sans-serif;height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--page);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#062322)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[hidden]{display:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;height:42px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--page)}
+.page{background:var(--page);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,36px);box-shadow:0 1px 0 var(--line),0 12px 30px -18px rgb(0 0 0/.25)}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap}
+.shead .ar{font:28px/1.2 "Amiri Quran",serif}
+.stats{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.stats b{font-size:18px;color:var(--ink)}
+#text{direction:rtl;text-align:justify;text-align-last:center;font:min(calc((100vw - 22px) / 17),34px)/1.9 "DigitalKhatt","Amiri Quran",serif;min-height:120px;word-spacing:1px}
+.w{padding:0 1px;border-radius:6px;transition:color .25s,background .25s}
+.w.p{color:var(--ink)}
+.hide .w.p{color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat;opacity:1;user-select:none}
 .w.ok{color:var(--ok)}
-.w.kh{color:var(--warn);background:var(--warnbg)}
+.w.bad{color:var(--bad);background:var(--badbg)}
+.w.sk{color:var(--skip);background:var(--skipbg);text-decoration:line-through 1px}
+.w.fx{color:var(--ink);text-decoration:underline 2px var(--bad);text-underline-offset:6px}
+.w.flash{animation:fl .3s 3;border-radius:6px}
+@keyframes fl{50%{background:var(--badbg);box-shadow:0 0 0 3px var(--bad)}}
+.w.cx{color:var(--ink)}
+.w.hint{color:var(--acc);opacity:.8}
+.tjb{height:44px}.tjb[aria-pressed=true]{background:var(--ink);color:var(--page)}
+.tj .w.ok{color:var(--ink)}
+.w.bad *,.w.sk *,.w.hint *{color:inherit!important}
+.hide .w.p *{color:transparent!important}
+.t-g{color:#D46A00}.t-ik,.t-is{color:#B80000}.t-dg,.t-ds{color:#B44FC9}.t-dn,.t-dj{color:#A0A0A0}.t-ib{color:#3366CC}.t-q{color:#2E9E00}
+.t-m4{color:#4057D9}.t-m5{color:#1E3AA8}.t-m6{color:#0A1F7A}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px;color:var(--mute)}.legend span b{font-size:16px}
+.w.cur{box-shadow:inset 0 -3px 0 var(--acc)}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.dock button{flex:1 1 0;max-width:150px;padding:0 8px;height:48px}.dock #prev,.dock #next{flex:0 0 52px;font-size:22px}.dock #mic{flex:2 1 0;max-width:220px}.dock button:disabled{opacity:.35}
+body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px;color:var(--mute)}.pager button{height:40px}.pager button:disabled{opacity:.35}
+.sh{text-align:center;font-size:.85em;color:var(--acc);border:1px solid var(--line);border-radius:10px;margin:8px 0;line-height:1.8}
+.ay{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.55em;padding:0 .2em;margin:0 3px;border:1.5px solid #222;border-radius:999px;font:700 .6em/1 Figtree,system-ui,sans-serif;color:#000;vertical-align:.15em}
+@media(max-width:600px){.page{padding:10px 8px;border-radius:12px}.shead{margin-bottom:4px;padding-bottom:4px}.shead .ar{font-size:22px}.stats{gap:8px;font-size:12px}.stats b{font-size:14px}.pager{margin-bottom:0}}
+.rec{margin-top:16px;display:grid;gap:10px}
+[hidden]{display:none!important}
+textarea{width:100%;min-height:90px;font:22px/1.7 "Amiri Quran",serif;direction:rtl;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.live{direction:rtl;font:20px/1.6 "Amiri Quran",serif;color:var(--mute);min-height:1.6em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.state{font-size:14px;color:var(--mute)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-inline-end:6px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}.w{transition:none}}
+h2{font-size:20px;margin:28px 0 8px}
+.errs{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.errs li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--page);font-size:15px}
+.errs .ar{font:22px/1.4 "Amiri Quran",serif;direction:rtl}
+.tag{font-size:13px;font-weight:700;padding:1px 8px;border-radius:99px}
+.tag.bad{background:var(--badbg);color:var(--bad)}.tag.sk{background:var(--skipbg);color:var(--skip)}
+.note{font-size:14px;color:var(--mute);border-inline-start:3px solid var(--line);padding:4px 12px;margin-top:22px}
+.note p{margin:6px 0}
+#load{color:var(--mute);font-size:15px}
+@media(max-width:600px){.wrap{padding:8px 6px 0}h1{font-size:18px;margin:0 0 6px}.bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:6px}.bar>label:nth-child(1){grid-column:span 2}.bar>label:nth-child(2){grid-column:span 3}.bar>label:nth-child(3){grid-column:span 1}
+label.f{font-size:11px;gap:2px}select,input[type=number]{height:36px;font-size:16px;padding:0 6px;width:100%;max-width:none}
+.seg{grid-column:span 3;height:36px}.seg button{flex:1;height:34px;font-size:14px}.tjb{height:36px!important;font-size:14px;padding:0 6px}
+.page{padding:6px 4px;border-radius:10px}.dock{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));gap:6px}.dock button{height:40px;font-size:15px}
+body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
+dialog#info{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(560px,92vw);max-height:80vh;overflow:auto;color:var(--ink);background:#fff}
+dialog#info::backdrop{background:rgb(0 0 0/.35)}dialog#info h3{margin:0 0 8px}dialog#info .note{margin-top:12px}
+dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:0}
+.stats.bottom{margin:16px 0 8px;justify-content:center}
+.pager.bot{margin:6px 0 0;justify-content:center;gap:12px}
+.w.kh{color:var(--skip);background:var(--skipbg)}
 .w.ja{color:var(--bad);background:var(--badbg)}
+.w.kh *,.w.ja *{color:inherit!important}
+.tj .w.ok{color:var(--ink);background:var(--okbg)}
+.w.ca{background:#eef5f4}
 .w.sel{box-shadow:0 0 0 2px var(--acc)}
-.hide .w:not(.ok):not(.kh):not(.ja){color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat}
-.ay{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.55em;padding:0 .2em;margin:0 3px;border:1.5px solid #222;border-radius:999px;font:700 .55em/1 Figtree,system-ui,sans-serif;vertical-align:.15em}
-.state{min-height:1.5em;margin:10px 2px 0;font-size:15px;color:var(--mute)}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-inline-end:6px;animation:p 1.2s infinite}
-@keyframes p{50%{opacity:.25}}
-.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;width:0;background:var(--acc)}
-.sum{display:flex;gap:14px;font-size:14px;color:var(--mute);margin:12px 2px 6px;flex-wrap:wrap}.sum b{font-size:18px;color:var(--ink)}
+.hide .w.hd{color:transparent!important;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat}
+.hide .w.hd *{color:transparent!important}
+.ay.ca{background:var(--acc);color:#fff;border-color:var(--acc)}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 4px 0}.prog i{display:block;height:100%;width:0;background:var(--acc)}
 .notes{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-.notes li{padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;cursor:pointer}
+.notes li{padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;cursor:pointer;background:var(--page)}
 .notes li.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .notes .ar{font:24px/1.5 "DigitalKhatt","Amiri Quran",serif;direction:rtl}
 .notes .m{display:block;margin-top:2px}.notes .ma{display:block;direction:rtl;font:15px/1.6 system-ui,sans-serif;color:var(--mute)}
-.tag{font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;margin-inline-start:6px}
-.tag.ja{background:var(--badbg);color:var(--bad)}.tag.kh{background:var(--warnbg);color:var(--warn)}.tag.md{background:#e8edf9;color:#3550a8}
-details{margin-top:14px;font-size:13px;color:var(--mute)}details .ph{direction:rtl;font:18px/1.8 system-ui,sans-serif;word-break:break-all;color:var(--ink)}
-.note{font-size:13px;color:var(--mute);border-inline-start:3px solid var(--line);padding:2px 12px;margin-top:20px}.note p{margin:6px 0}
-.opts{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap;font-size:14px}
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;justify-content:center;padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:rgb(255 255 255/.94);border-top:1px solid var(--line)}
-.dock #prev,.dock #next{flex:0 0 52px;font-size:22px}.dock #mic{flex:1 1 0;max-width:260px}
-a{color:var(--acc)}
+.tag.ja{background:var(--badbg);color:var(--bad)}.tag.kh{background:var(--skipbg);color:var(--skip)}.tag.md{background:#e8edf9;color:#3550a8}
+details{margin-top:12px;font-size:13px;color:var(--mute)}details .ph{direction:rtl;font:18px/1.8 system-ui,sans-serif;word-break:break-all;color:var(--ink)}
+dialog#info{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(560px,92vw);max-height:80vh;overflow:auto;color:var(--ink);background:#fff}
+dialog#info::backdrop{background:rgb(0 0 0/.35)}dialog#info h3{margin:0 0 8px}dialog#info .note{margin-top:12px}
+dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:0}
+.stats.bottom{margin:16px 0 8px;justify-content:center}
+.pager.bot{margin:6px 0 0;justify-content:center;gap:12px;flex-wrap:wrap}
+.dock #mic{flex:2 1 0;max-width:220px}
+button.rec{background:var(--bad)!important;border-color:var(--bad)!important;color:#fff!important}
+@media(max-width:600px){.bar>button#infoB{grid-column:span 1}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <p class="badge">Prøveversion · tajwid-tjek der kører på telefonen · <a href="../">tilbage til hifz-appen</a></p>
-  <div class="bar">
-    <label class="f">Surah<select id="sura" disabled><option>Indlæser…</option></select></label>
-    <label class="f v">Vers<select id="aya"></select></label>
-    <button id="hideB" aria-pressed="false" style="height:40px">Skjul</button>
-  </div>
-  <div class="page"><div id="text">Henter tekst…</div></div>
-  <div class="state" id="state"></div>
-  <div class="prog" id="prog" hidden><i></i></div>
-  <div id="res" hidden>
-    <div class="sum" id="sum"></div>
-    <ul class="notes" id="notes"></ul>
-    <details><summary>Hvad modellen hørte (fonetisk)</summary><p>Hørt:</p><div class="ph" id="phH"></div><p>Forventet:</p><div class="ph" id="phE"></div></details>
-  </div>
-  <div class="opts"><label><input type="file" id="file" accept="audio/*" hidden><button id="fileB" type="button" style="height:36px;font-size:14px">Analysér en lydfil</button></label><label><input type="checkbox" id="auto" checked> Gå videre til næste vers efter analyse</label></div>
-  <div class="note">
-    <p><b>Sådan:</b> vælg et vers, tryk “Optag”, recitér verset, og tryk “Stop”. Efter et par sekunder bliver ordene farvet: grøn er fint, orange er en tajwid-bemærkning (fx madd, ghunna, qalqala, ikhfa), rød er en tydelig fejl (forkert bogstav, vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen.</p>
-    <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server. Lyden sendes ingen steder hen.</p>
-    <p>Modellen kan tage fejl og erstatter ikke en lærer. Stop helst ved waqf-tegnene, hvis du trækker vejret midt i et langt vers.</p>
-    <p>Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Udtale-reference: quran-transcript (MIT). Tekst: quran-json (CC BY-SA 4.0).</p>
-  </div>
+
+<div class="bar">
+  <label class="f"><select id="juz" aria-label="Juz"><option value="">Vælg juz</option></select></label>
+  <label class="f"><select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select></label>
+  <label class="f"><select id="from" aria-label="Vers"><option value="1">1</option></select></label>
+  <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="false">Skjul tekst</button><button id="mShow" aria-pressed="true">Vis tekst</button></div>
+  <button id="tjB" aria-pressed="false" class="tjb">Tajwid</button>
+  <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
+  <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
 </div>
-<nav class="dock">
-  <button id="prev" aria-label="Forrige vers">‹</button>
-  <button class="pri" id="mic">● Optag</button>
-  <button id="next" aria-label="Næste vers">›</button>
-</nav>
+
+<div class="page">
+  <div id="text"><span id="load">Henter Koran-teksten…</span></div>
+  <div class="pager bot"><span id="pgInfo"></span><span class="state" id="state"></span></div>
+  <div class="prog" id="prog" hidden><i></i></div>
+  <nav class="dock" aria-label="Kontroller">
+    <button id="prev" aria-label="Forrige vers">‹</button>
+    <button id="reset">Forfra</button>
+    <button class="pri" id="mic">● Optag</button>
+    <button id="next" aria-label="Næste vers">›</button>
+  </nav>
+</div>
+
+<h2>Bemærkninger</h2>
+<ul class="notes" id="notes"><li>Recitér det markerede vers for at få bemærkninger.</li></ul>
+<details id="phD" hidden><summary>Hvad modellen hørte (fonetisk)</summary><p>Hørt:</p><div class="ph" id="phH"></div><p>Forventet:</p><div class="ph" id="phE"></div></details>
+<div class="stats bottom"><span><b id="sOk">0</b> fine</span><span><b id="sKh">0</b> tajwid</span><span><b id="sJa">0</b> fejl</span><span><b id="sDone">0</b> vers tjekket</span></div>
+
+<dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
+<div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
+<div class="note">
+  <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk “Optag”, recitér verset, og tryk “Stop”. Efter et par sekunder bliver ordene farvet: grøn er fint, orange er en tajwid-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Er verset fint, går appen selv videre til næste vers.</p>
+  <p>Tryk på et andet vers på siden for at vælge det. “Forfra” sletter resultaterne.</p>
+  <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server. Lyden sendes ingen steder hen. Stop helst ved waqf-tegnene, hvis du trækker vejret midt i et langt vers.</p>
+  <p>Modellen kan tage fejl og erstatter ikke en lærer.</p>
+  <p><button id="fileB" type="button" style="height:36px;font-size:14px">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden> · <a href="../">tilbage til hifz-appen</a></p>
+  <p>Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwid-farver fra @quran.ws/tajwid-annotations (CC BY 4.0).</p>
+</div>
+</dialog>
+</div>
+
 <script src="ort/ort.wasm.min.js"></script>
 <script src="core.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const D = s => s.replace(/ٗ/g,'ࣰ').replace(/ٞ/g,'ࣱ').replace(/ٖ/g,'ࣲ').replace(/ۤ/g,'ٓ').replace(/ /g,' ');
-const MARKS = 'ۖۗۚۛۘۙ';
-let Q = null, REF = {}, sura = 1, aya = 1, sess = null, modelP = null, busy = false, rec = null, hide = false, sel = -1, last = null;
+const PAGES=[1,8,13,24,32,37,45,56,65,69,77,84,91,96,101,109,113,120,127,134,142,149,153,161,171,177,184,189,194,198,204,210,218,223,227,232,238,241,245,253,256,260,264,267,272,277,282,289,290,294,303,309,316,323,331,339,346,355,364,371,377,385,394,402,409,415,426,434,442,447,451,459,467,474,480,488,494,500,505,508,513,517,520,527,531,538,545,553,559,568,573,580,585,588,595,599,607,615,621,628,634,641,648,656,664,669,672,675,679,683,687,693,701,706,711,715,720,727,734,740,746,752,759,765,773,778,783,790,798,808,817,825,834,842,849,858,863,871,880,884,891,900,908,914,921,927,932,936,941,947,955,966,977,985,992,998,1006,1012,1022,1028,1036,1042,1050,1059,1075,1085,1092,1098,1104,1110,1114,1118,1125,1133,1142,1150,1161,1169,1177,1186,1194,1201,1206,1213,1222,1230,1236,1242,1249,1256,1262,1267,1272,1276,1283,1290,1297,1304,1308,1315,1322,1329,1335,1342,1347,1353,1358,1365,1371,1379,1385,1390,1398,1407,1418,1426,1435,1443,1453,1462,1471,1479,1486,1493,1502,1511,1519,1527,1536,1545,1555,1562,1571,1582,1591,1601,1611,1619,1627,1634,1640,1649,1660,1666,1675,1683,1692,1700,1708,1713,1721,1726,1736,1742,1750,1756,1761,1769,1775,1784,1793,1803,1818,1834,1854,1873,1893,1908,1916,1928,1936,1944,1956,1966,1974,1981,1989,1995,2004,2012,2020,2030,2037,2047,2057,2068,2079,2088,2096,2105,2116,2126,2134,2145,2156,2161,2168,2175,2186,2194,2202,2215,2224,2238,2251,2262,2276,2289,2302,2315,2327,2346,2361,2386,2400,2413,2425,2436,2447,2462,2474,2484,2494,2508,2519,2528,2541,2556,2565,2574,2585,2596,2601,2611,2619,2626,2634,2642,2651,2660,2668,2674,2691,2701,2716,2733,2748,2763,2778,2792,2802,2812,2819,2823,2828,2835,2845,2850,2853,2858,2867,2876,2888,2899,2911,2923,2933,2952,2972,2993,3016,3044,3069,3092,3116,3139,3160,3173,3182,3195,3204,3215,3223,3236,3248,3258,3266,3274,3281,3288,3296,3303,3312,3323,3330,3337,3347,3355,3364,3371,3379,3386,3393,3404,3415,3425,3434,3442,3451,3460,3470,3481,3489,3498,3504,3515,3524,3534,3540,3549,3556,3564,3569,3577,3584,3588,3596,3607,3614,3621,3629,3638,3646,3655,3664,3672,3679,3691,3699,3705,3718,3733,3746,3760,3776,3789,3813,3840,3865,3891,3915,3942,3971,3987,3997,4013,4032,4054,4064,4069,4080,4090,4099,4106,4115,4126,4133,4141,4150,4159,4167,4174,4183,4192,4200,4211,4219,4230,4239,4248,4257,4265,4273,4283,4288,4295,4304,4317,4324,4336,4348,4359,4373,4386,4399,4415,4433,4454,4474,4487,4496,4506,4516,4525,4531,4539,4546,4557,4565,4575,4584,4593,4599,4607,4612,4617,4624,4631,4646,4666,4682,4706,4727,4750,4767,4785,4811,4829,4853,4874,4896,4918,4942,4969,4996,5030,5056,5079,5087,5094,5100,5105,5111,5116,5126,5130,5136,5143,5151,5156,5162,5169,5178,5186,5193,5200,5209,5218,5223,5230,5237,5242,5254,5268,5287,5314,5332,5358,5386,5415,5430,5448,5461,5476,5495,5513,5543,5571,5597,5617,5642,5673,5703,5728,5759,5801,5830,5855,5883,5910,5932,5964,5994,6017,6044,6073,6099,6126,6138,6156,6177,6194,6208,6222];
+const JUZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
+const isText = t => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
+let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
+let sess = null, modelP = null, busy = false, rec = false, sel = -1;
+const RES = {}; // vers-id -> {out, heard, ref}
 const tempo = [];
-const st = (h) => { $('state').innerHTML = h; };
-const prog = (f) => { $('prog').hidden = f == null; if (f != null) $('prog').firstElementChild.style.width = Math.round(f * 100) + '%'; };
+const st = h => { $('state').innerHTML = h; };
+const prog = f => { $('prog').hidden = f == null; if (f != null) $('prog').firstElementChild.style.width = Math.round(f * 100) + '%'; };
+function pageOf(id) { let lo = 0, hi = PAGES.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (PAGES[m] <= id) lo = m; else hi = m - 1; } return lo + 1; }
+const suOf = id => { let s = 0; while (CUM[s + 1] < id) s++; return s; };
+const save = () => { try { localStorage.setItem('tajwid', JSON.stringify({ id: cur, tj, hide })); } catch (e) {} };
 
-// ---------- data ----------
-async function loadQ() {
+async function load() {
   Q = await (await fetch('../quran.json')).json();
-  $('sura').innerHTML = Q.map((s, i) => `<option value="${i + 1}">${i + 1}. ${s[1]}</option>`).join('');
+  Q.forEach(x => CUM.push(CUM[CUM.length - 1] + x[2].length));
+  $('sura').innerHTML = Q.map((s, i) => `<option value="${i}">${i + 1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
   $('sura').disabled = false;
-  const h = new URLSearchParams(location.hash.slice(1));
-  sura = Math.min(114, Math.max(1, +h.get('s') || 1)); aya = Math.max(1, +h.get('a') || 1);
-  await setSura(sura, aya);
+  $('juz').innerHTML = '<option value="">Vælg juz</option>' + JUZ.map((j, i) => `<option value="${i}">Juz ${i + 1} · fra ${j[0]}:${j[1]}</option>`).join('');
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {}
+  setTj(!!saved.tj, true); setHide(!!saved.hide, true);
+  fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
+  await go(saved.id || 1);
 }
-async function getRef(s) {
-  if (!REF[s]) REF[s] = fetch(`ref/${String(s).padStart(3, '0')}.json`).then(r => r.json());
-  return REF[s];
+function getRef(s) { if (!REF[s]) REF[s] = fetch(`ref/${String(s + 1).padStart(3, '0')}.json`).then(r => r.json()); return REF[s]; }
+async function refOf(id) { const s = suOf(id); return (await getRef(s))[id - CUM[s] - 1]; }
+
+// side med ord, som i hifz-appen
+async function buildPage(p) {
+  const a = PAGES[p - 1], b = p < PAGES.length ? PAGES[p] - 1 : CUM[114];
+  const sus = new Set(); for (let id = a; id <= b; id++) sus.add(suOf(id));
+  await Promise.all([...sus].map(getRef));
+  words = [];
+  for (let id = a; id <= b; id++) {
+    const su = suOf(id), vi = id - CUM[su] - 1, v = Q[su][2][vi], r = (await getRef(su))[vi], first = words.length;
+    if (r.d) {
+      let off = 0;
+      for (const t of v.split(/([  ]+)/)) {
+        const L = [...t].length;
+        if (!t.trim()) { off += L; continue; }
+        if (!isText(t)) { if (words.length > first) words[words.length - 1].t += ' ' + t; off += L; continue; }
+        words.push({ t, id, o: off, k: words.length - first, su: vi === 0 && words.length === first ? su : -1 }); off += L;
+      }
+    } else r.w.forEach((t, k) => words.push({ t, id, o: -1, k, su: vi === 0 && k === 0 ? su : -1 }));
+    words[words.length - 1].a = vi + 1;
+  }
+  view = p;
 }
-async function setSura(s, a) {
-  sura = s; $('sura').value = s;
-  const n = Q[s - 1][2].length;
-  $('aya').innerHTML = Array.from({ length: n }, (_, i) => `<option>${i + 1}</option>`).join('');
-  await setAya(Math.min(a || 1, n));
+function wh(w) {
+  if (!tj || !TJ || w.o < 0) return esc(D(w.t)); if (w.h) return w.h;
+  const r = TJ[w.id - 1] || [], cs = [...w.t], col = new Array(cs.length).fill(-1);
+  for (let k = 0; k < r.length; k += 3) { const a = r[k] - w.o, b = a + r[k + 1]; for (let j = Math.max(0, a); j < Math.min(cs.length, b); j++) col[j] = r[k + 2]; }
+  const M = /\p{M}/u; for (let j = 0; j < cs.length; j++) { if (!M.test(cs[j])) continue; let b = j; while (b > 0 && M.test(cs[b])) b--; if (col[b] < 0 && col[j] >= 0) { for (let x = b; x < j; x++) col[x] = col[j]; } col[j] = col[b]; }
+  let o = '', j = 0; while (j < cs.length) { let e = j; while (e < cs.length && col[e] === col[j]) e++; const seg = esc(D(cs.slice(j, e).join(''))); o += col[j] < 0 ? seg : `<span class="t-${TC[col[j]]}">${seg}</span>`; j = e; }
+  return w.h = o;
 }
-async function setAya(a) {
-  aya = a; $('aya').value = a; last = null; sel = -1;
-  history.replaceState(null, '', `#s=${sura}&a=${aya}`);
-  $('res').hidden = true;
-  $('prev').disabled = sura === 1 && aya === 1;
-  $('next').disabled = sura === 114 && aya === Q[113][2].length;
-  draw();
-  getRef(sura);
-}
-function dispWords() {
-  const v = Q[sura - 1][2][aya - 1];
-  return v.split(' ').filter(x => x && ![...x].every(c => MARKS.includes(c) || c === '۞'));
-}
-async function draw() {
-  const r = (await getRef(sura))[aya - 1];
-  const dw = r.d ? dispWords() : r.w;
-  const res = last ? last.out : null;
-  const byIdx = {};
-  if (res) res.forEach(x => { const o = byIdx[x.index] || (byIdx[x.index] = { notes: [], madd: [], seen: true }); o.notes.push(...x.notes); o.madd.push(...x.madd); });
-  $('text').className = hide ? 'hide' : '';
-  $('text').innerHTML = dw.map((w, i) => {
+function render() {
+  if (!words.length) return;
+  const byW = {};
+  for (const id in RES) { const by = {}; RES[id].out.forEach(x => { const o = by[x.index] || (by[x.index] = { ja: false, n: 0 }); o.n += x.notes.length; if (x.notes.some(n => n.severity === 'jali')) o.ja = true; }); byW[id] = by; }
+  let html = '';
+  words.forEach((w, i) => {
+    if (w.su >= 0 && i > 0) html += `<div class="sh">${esc(Q[w.su][0])}</div>`;
     let c = 'w';
-    const o = byIdx[i];
-    if (o) c += o.notes.some(n => n.severity === 'jali') ? ' ja' : o.notes.length ? ' kh' : ' ok';
-    if (i === sel) c += ' sel';
-    return `<span class="${c}" data-i="${i}">${D(w)}</span>`;
-  }).join(' ') + ` <span class="ay">${aya}</span>`;
+    const r = byW[w.id] && byW[w.id][w.k];
+    if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
+    else if (w.id >= cur) c += ' hd';
+    if (w.id === cur) c += ' ca';
+    if (w.id === cur && w.k === sel) c += ' sel';
+    html += `<span class="${c}" data-i="${i}">${wh(w)}</span>${w.a ? `<span class="ay${w.id === cur ? ' ca' : ''}">${w.a.toLocaleString('ar-EG')}</span>` : ''} `;
+  });
+  $('text').innerHTML = html;
+  $('text').classList.toggle('hide', hide); $('text').classList.toggle('tj', tj);
+  const su = suOf(cur);
+  $('pgInfo').textContent = `Side ${view} · vers ${su + 1}:${cur - CUM[su]}`;
+  $('prev').disabled = cur <= 1; $('next').disabled = cur >= CUM[114];
+  let ok = 0, kh = 0, ja = 0, n = 0;
+  for (const id in RES) { n++; RES[id].out.forEach(x => { if (x.notes.some(z => z.severity === 'jali')) ja++; else if (x.notes.length) kh++; else ok++; }); }
+  $('sOk').textContent = ok; $('sKh').textContent = kh; $('sJa').textContent = ja; $('sDone').textContent = n;
+  showNotes();
+}
+async function go(id) {
+  if (rec || busy) return;
+  id = Math.max(1, Math.min(CUM[114], id));
+  cur = id; sel = -1; save();
+  const su = suOf(id), p = pageOf(id);
+  if ($('sura').value !== String(su) || $('from').options.length !== Q[su][2].length) {
+    $('sura').value = String(su);
+    $('from').innerHTML = Q[su][2].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+  }
+  $('from').value = String(id - CUM[su]);
+  const j = JUZ.findIndex(x => CUM[x[0] - 1] + x[1] === id); $('juz').value = j >= 0 ? String(j) : '';
+  if (p !== view || !words.length) await buildPage(p);
+  render();
+  getRef(su);
 }
 $('text').onclick = e => {
-  const w = e.target.closest('.w'); if (!w || !last) return;
-  sel = +w.dataset.i; draw(); showNotes();
-  const li = document.querySelector(`.notes li[data-i="${sel}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const el = e.target.closest('.w'); if (!el) return;
+  const w = words[+el.dataset.i];
+  if (w.id !== cur) { go(w.id); return; }
+  sel = w.k; render();
+  const li = document.querySelector(`.notes li[data-k="${sel}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
+function showNotes() {
+  const R = RES[cur];
+  if (!R) { $('notes').innerHTML = '<li>Recitér det markerede vers for at få bemærkninger.</li>'; $('phD').hidden = true; return; }
+  const items = [];
+  R.out.forEach(x => {
+    const madd = x.madd.map(m => `<span class="tag md">${esc(m.name.da)}: ${m.heard}</span>`).join('');
+    x.notes.forEach(n => items.push(`<li data-k="${x.index}" class="${x.index === sel ? 'sel' : ''}"><span class="ar">${esc(D(x.word))}</span> <span class="tag ${n.severity === 'jali' ? 'ja' : 'kh'}">${n.severity === 'jali' ? 'fejl' : 'tajwid'}</span><span class="m">${esc(n.msg.da)}</span><span class="ma">${esc(n.msg.ar)}</span></li>`));
+    if (x.index === sel && (madd || !x.notes.length)) items.push(`<li data-k="${x.index}" class="sel"><span class="ar">${esc(D(x.word))}</span> ${x.notes.length ? '' : '<span class="tag md">fint</span>'} ${madd}</li>`);
+  });
+  $('notes').innerHTML = items.join('') || '<li>Ingen bemærkninger til dette vers. Flot!</li>';
+  $('phD').hidden = false; $('phH').textContent = R.heard; $('phE').textContent = R.ref.phonemes.join('');
+}
+$('notes').onclick = e => { const li = e.target.closest('li[data-k]'); if (!li) return; sel = +li.dataset.k; render(); };
 
 // ---------- model ----------
 function loadModel() {
@@ -156,13 +304,13 @@ function loadModel() {
     const rd = res.body.getReader(); const parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; prog(Math.min(1, got / total)); }
     const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
-    ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = new URL("ort/", location.href).href;
+    ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = new URL('ort/', location.href).href;
     st('Starter modellen…');
     sess = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
-    prog(null); st('Klar. Tryk “Optag” og recitér verset.');
+    prog(null); if (!rec) st('Klar.');
     return sess;
   })();
-  modelP.catch(e => { modelP = null; prog(null); st('Kunne ikke hente modellen: ' + e.message); });
+  modelP.catch(e => { modelP = null; prog(null); st('Kunne ikke hente modellen: ' + esc(e.message)); });
   return modelP;
 }
 async function runModel(mel, T) {
@@ -178,10 +326,10 @@ async function toMono16k(buf) {
   const src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start();
   return (await oc.startRendering()).getChannelData(0);
 }
-function trim(a) { // fjern stilhed i starten og slutningen (behold 0,2 s)
+function trim(a) {
   const W = 320; let peak = 0; for (let i = 0; i < a.length; i++) peak = Math.max(peak, Math.abs(a[i]));
   if (peak < 1e-4) return a.subarray(0, 0);
-  if (peak < 0.5) { a = a.slice(); const g = 0.5 / peak; for (let i = 0; i < a.length; i++) a[i] *= g; peak = 0.5; } // lav lyd forstærkes
+  if (peak < 0.5) { a = a.slice(); const g = 0.5 / peak; for (let i = 0; i < a.length; i++) a[i] *= g; peak = 0.5; }
   const thr = peak * 0.06;
   const loud = i => { let m = 0; for (let k = i; k < Math.min(a.length, i + W); k++) m = Math.max(m, Math.abs(a[k])); return m > thr; };
   let s = 0; while (s < a.length && !loud(s)) s += W;
@@ -189,90 +337,71 @@ function trim(a) { // fjern stilhed i starten og slutningen (behold 0,2 s)
   s = Math.max(0, s - 3200); e = Math.min(a.length, e + 3200);
   return a.subarray(s, e);
 }
-// del lange optagelser (over 28 s) ved de stilleste steder
 function chunks(a) {
-  const MAX = 28 * 16000, out = [];
-  let s = 0;
+  const MAX = 28 * 16000, out = []; let s = 0;
   while (a.length - s > MAX) {
     let best = s + MAX, bv = Infinity;
-    for (let c = s + Math.floor(MAX * 0.5); c < s + MAX - 4000; c += 800) {
-      let v = 0; for (let k = c; k < c + 4000; k++) v += a[k] * a[k];
-      if (v < bv) { bv = v; best = c + 2000; }
-    }
+    for (let c = s + Math.floor(MAX * 0.5); c < s + MAX - 4000; c += 800) { let v = 0; for (let k = c; k < c + 4000; k++) v += a[k] * a[k]; if (v < bv) { bv = v; best = c + 2000; } }
     out.push([s, a.subarray(s, best)]); s = best;
   }
-  out.push([s, a.subarray(s)]);
-  return out;
+  out.push([s, a.subarray(s)]); return out;
+}
+let AC = null;
+function beep() {
+  if (!snd || !AC) return;
+  try { const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(440, t); o.frequency.setValueAtTime(330, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + 0.3); } catch (e) {}
 }
 async function analyse(audio) {
   busy = true; $('mic').disabled = true;
+  const id = cur;
   try {
     await loadModel();
-    st('Analyserer…');
-    await new Promise(r => setTimeout(r, 30));
+    st('Analyserer…'); await new Promise(r => setTimeout(r, 30));
     audio = trim(audio);
-    if (audio.length < 16000 * 0.5) { st('Jeg hørte næsten ingenting. Prøv igen og tal lidt højere.'); return; }
-    let heard = '', probs = [], times = [];
+    if (audio.length < 16000 * 0.5) { st('Jeg hørte næsten ingenting. Prøv igen og tal lidt højere.'); return false; }
+    let heard = '', probs = [], times = [], endT = 0;
     for (const [off, part] of chunks(audio)) {
       const h = await Tajwid.hear(part, runModel);
       heard += h.heard; probs.push(...h.probs); times.push(...h.times.slice(0, -1).map(t => t + off / 16000));
-      var endT = h.times[h.times.length - 1] + off / 16000;
+      endT = h.times[h.times.length - 1] + off / 16000;
     }
     times.push(endT);
-    const r = (await getRef(sura))[aya - 1];
-    const ref = Tajwid.recited(r, heard);
+    const ref = Tajwid.recited(await refOf(id), heard);
     const out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
-    last = { out, heard, ref };
-    sel = -1; await draw(); showNotes();
+    RES[id] = { out, heard, ref };
+    sel = -1; render();
     const bad = out.filter(x => !x.ok).length;
-    st(bad ? `${bad} ${bad === 1 ? 'ord' : 'ord'} med bemærkninger. Tryk på et ord for at se hvorfor.` : 'Flot! Ingen bemærkninger til dette vers.');
-  } catch (e) { console.error(e); st('Noget gik galt: ' + e.message); }
+    st(bad ? `${bad} ord med bemærkninger. Tryk på et ord for at se hvorfor.` : 'Flot! Ingen bemærkninger.');
+    if (bad && out.some(x => x.notes.some(n => n.severity === 'jali'))) beep();
+    return !bad;
+  } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); return false; }
   finally { busy = false; $('mic').disabled = false; }
 }
-function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
-function showNotes() {
-  if (!last) return;
-  const { out, heard, ref } = last;
-  $('res').hidden = false;
-  const ok = out.filter(x => x.ok).length, ja = out.filter(x => x.notes.some(n => n.severity === 'jali')).length;
-  $('sum').innerHTML = `<span><b>${ok}</b> fine</span><span><b>${out.length - ok - ja}</b> tajwid-bemærkninger</span><span><b>${ja}</b> tydelige fejl</span>${ref.stops.length ? `<span>stop efter ord ${ref.stops.map(x => x + 1).join(', ')}</span>` : ''}`;
-  const items = [];
-  out.forEach(x => {
-    const madd = x.madd.map(m => `<span class="tag md">${esc(m.name.da)}: ${m.heard}</span>`).join('');
-    x.notes.forEach(n => items.push(`<li data-i="${x.index}" class="${x.index === sel ? 'sel' : ''}"><span class="ar">${D(esc(x.word))}</span><span class="tag ${n.severity === 'jali' ? 'ja' : 'kh'}">${n.severity === 'jali' ? 'fejl' : 'tajwid'}</span><span class="m">${esc(n.msg.da)}</span><span class="ma">${esc(n.msg.ar)}</span></li>`));
-    if (x.index === sel && !x.notes.length) items.push(`<li data-i="${x.index}" class="sel"><span class="ar">${D(esc(x.word))}</span><span class="tag md">fint</span>${madd}</li>`);
-    else if (madd && x.index === sel) items.push(`<li data-i="${x.index}" class="sel">${madd}</li>`);
-  });
-  $('notes').innerHTML = items.join('') || '<li>Ingen bemærkninger.</li>';
-  $('phH').textContent = heard; $('phE').textContent = ref.phonemes.join('');
-}
-$('notes').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; sel = +li.dataset.i; draw(); showNotes(); };
 
 // ---------- optagelse ----------
-let lvl = 0, peakAll = 0, AC = null, stream = null, node = null, srcN = null, bufs = [], t0 = 0, timer = null;
+let stream = null, node = null, srcN = null, bufs = [], t0 = 0, timer = null, lvl = 0, peakAll = 0;
 async function start() {
   if (busy) return;
   loadModel();
   try {
-    // ny mikrofon og ny lydmotor hver gang: så virker skift mellem AirPods og telefonens mikrofon
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     if (AC) { try { AC.close(); } catch (e) {} }
     AC = new (window.AudioContext || window.webkitAudioContext)();
     await AC.resume();
-  } catch (e) { st('Mikrofonen kunne ikke startes: ' + e.message); return; }
-  bufs = [];
+  } catch (e) { st('Mikrofonen kunne ikke startes: ' + esc(e.message)); return; }
+  bufs = []; lvl = 0; peakAll = 0;
   srcN = AC.createMediaStreamSource(stream);
   node = AC.createScriptProcessor(4096, 1, 1);
-  lvl = 0; peakAll = 0;
   node.onaudioprocess = ev => { const d = new Float32Array(ev.inputBuffer.getChannelData(0)); bufs.push(d); let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); lvl = m; peakAll = Math.max(peakAll, m); };
   srcN.connect(node); node.connect(AC.destination);
   rec = true; t0 = Date.now();
-  $('mic').textContent = '■ Stop'; $('mic').className = 'rec';
+  $('mic').textContent = '■ Stop'; $('mic').classList.add('rec');
   const tick = () => {
     const s = Math.floor((Date.now() - t0) / 1000);
-    const bar = `<span style="display:inline-block;vertical-align:middle;width:90px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-start:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
-    const warn = s >= 3 && (!bufs.length || peakAll < 0.002) ? '<br>Jeg får ingen lyd fra mikrofonen. Tryk Stop og prøv igen, eller genindlæs siden.' : '';
+    const bar = `<span style="display:inline-block;vertical-align:middle;width:80px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-start:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
+    const warn = s >= 3 && (!bufs.length || peakAll < 0.002) ? '<br>Jeg får ingen lyd fra mikrofonen. Tryk Stop og prøv igen.' : '';
     st(`<span class="dot"></span>Optager… ${s} s ${bar}${warn}`); if (s >= 120) stop();
   };
   tick(); timer = setInterval(tick, 500);
@@ -282,42 +411,40 @@ async function stop() {
   rec = false; clearInterval(timer);
   try { srcN.disconnect(); node.disconnect(); } catch (e) {}
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  $('mic').textContent = '● Optag'; $('mic').className = 'pri';
+  $('mic').textContent = '● Optag'; $('mic').classList.remove('rec');
   const n = bufs.reduce((s, b) => s + b.length, 0);
   const buf = AC.createBuffer(1, Math.max(1, n), AC.sampleRate);
   const ch = buf.getChannelData(0); let o = 0; for (const b of bufs) { ch.set(b, o); o += b.length; }
   bufs = [];
-  const a16 = await toMono16k(buf);
-  await analyse(a16);
-  if ($('auto').checked && last && last.out.every(x => x.ok)) setTimeout(() => { if (!rec && !busy) go(1); }, 1500);
+  const fine = await analyse(await toMono16k(buf));
+  if (fine) setTimeout(() => { if (!rec && !busy && cur < CUM[114]) go(cur + 1); }, 1500);
 }
 $('mic').onclick = () => rec ? stop() : start();
 $('fileB').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0]; if (!f) return;
-  try {
-    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
-    const buf = await AC.decodeAudioData(await f.arrayBuffer());
-    await analyse(await toMono16k(buf));
-  } catch (e) { st('Kunne ikke læse lydfilen: ' + e.message); }
+  $('info').close();
+  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); await analyse(await toMono16k(await AC.decodeAudioData(await f.arrayBuffer()))); }
+  catch (e) { st('Kunne ikke læse lydfilen: ' + esc(e.message)); }
   $('file').value = '';
 };
 
-// ---------- navigation ----------
-async function go(d) {
-  if (rec || busy) return;
-  let s = sura, a = aya + d;
-  if (a < 1) { if (s === 1) return; s--; a = Q[s - 1][2].length; }
-  else if (a > Q[s - 1][2].length) { if (s === 114) return; s++; a = 1; }
-  if (s !== sura) await setSura(s, a); else await setAya(a);
-}
-$('prev').onclick = () => go(-1);
-$('next').onclick = () => go(1);
-$('sura').onchange = () => setSura(+$('sura').value, 1);
-$('aya').onchange = () => setAya(+$('aya').value);
-$('hideB').onclick = () => { hide = !hide; $('hideB').setAttribute('aria-pressed', hide); $('hideB').textContent = hide ? 'Vis' : 'Skjul'; draw(); };
+// ---------- kontroller ----------
+function setTj(v, quiet) { tj = v; $('tjB').setAttribute('aria-pressed', v); words.forEach(w => w.h = null); save(); if (!quiet) render(); }
+function setHide(h, quiet) { hide = h; $('mHide').setAttribute('aria-pressed', h); $('mShow').setAttribute('aria-pressed', !h); save(); if (!quiet) render(); }
+$('tjB').onclick = () => setTj(!tj);
+$('mHide').onclick = () => setHide(true); $('mShow').onclick = () => setHide(false);
+$('sndB').onclick = () => { snd = !snd; $('sndB').setAttribute('aria-pressed', snd); if (snd) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); beep(); } catch (e) {} } };
+$('juz').onchange = () => { const v = $('juz').value; if (v === '') return; const j = JUZ[+v]; go(CUM[j[0] - 1] + j[1]); };
+$('sura').onchange = () => go(CUM[+$('sura').value] + 1);
+$('from').onchange = () => go(CUM[+$('sura').value] + +$('from').value);
+$('prev').onclick = () => go(cur - 1);
+$('next').onclick = () => go(cur + 1);
+$('reset').onclick = () => { if (rec || busy) return; for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
+$('infoB').onclick = () => $('info').showModal(); $('infoX').onclick = () => $('info').close();
+$('info').onclick = e => { if (e.target === $('info')) $('info').close(); };
 
-loadQ().catch(e => st('Kunne ikke hente teksten: ' + e.message));
+load().catch(e => st('Kunne ikke hente teksten: ' + esc(e.message)));
 }
 </script>
 </body>
