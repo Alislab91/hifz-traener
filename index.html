@@ -87,9 +87,9 @@ h2{font-size:20px;margin:28px 0 8px}
 .note{font-size:14px;color:var(--mute);border-inline-start:3px solid var(--line);padding:4px 12px;margin-top:22px}
 .note p{margin:6px 0}
 #load{color:var(--mute);font-size:15px}
-@media(max-width:600px){.wrap{padding:8px 6px 0}h1{font-size:18px;margin:0 0 6px}.bar{display:grid;grid-template-columns:1fr 1.4fr 64px;gap:6px;margin-bottom:6px}
+@media(max-width:600px){.wrap{padding:8px 6px 0}h1{font-size:18px;margin:0 0 6px}.bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:6px}.bar>label:nth-child(1){grid-column:span 2}.bar>label:nth-child(2){grid-column:span 3}.bar>label:nth-child(3){grid-column:span 1}
 label.f{font-size:11px;gap:2px}select,input[type=number]{height:36px;font-size:16px;padding:0 6px;width:100%;max-width:none}
-.seg{grid-column:1/3;height:36px}.seg button{flex:1;height:34px;font-size:14px}.tjb{height:36px!important;font-size:14px;padding:0 6px}
+.seg{grid-column:span 4;height:36px}.seg button{flex:1;height:34px;font-size:14px}.tjb{height:36px!important;font-size:14px;padding:0 6px}
 .page{padding:6px 4px;border-radius:10px}.dock{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));gap:6px}.dock button{height:40px;font-size:15px}
 body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
 </style>
@@ -104,6 +104,7 @@ body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
   <label class="f">Vers<input id="from" type="number" min="1" value="1" inputmode="numeric"></label>
   <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
   <button id="tjB" aria-pressed="false" class="tjb">Tajwid</button>
+  <button id="sndB" aria-pressed="true" class="tjb">Lyd</button>
 </div>
 
 <div class="page">
@@ -141,7 +142,7 @@ body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
 <script>
 {
 const $=id=>document.getElementById(id);
-let TJ=null,tj=false,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
+let prevErr=0,snd=true,AC=null,TJ=null,tj=false,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
 
 // ---- normalisering ----
 const STRIP=/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
@@ -182,7 +183,7 @@ async function load(){
   const sel=$('sura');
   sel.innerHTML=Q.map((s,i)=>`<option value="${i}">${i+1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
   let saved={};try{saved=JSON.parse(localStorage.getItem('hifz')||'{}')}catch(e){}
-  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);if(saved.tj===true)setTj(true);
+  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);if(saved.tj===true)setTj(true);if(saved.snd===false)setSnd(false);
   sel.disabled=false;build();syncJuz();
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -203,7 +204,7 @@ function build(){
     if(words.length>first)words[words.length-1].a=vi+1}
   resetRec();
 }
-function resetRec(){commit={w:0,r:0,st:[],heard:[]};lastCur=-1;view=words.length?words[0].pg:0;finalTxt='';partial='';$('inp').value='';$('live').textContent='';hints=new Set();render()}
+function resetRec(){prevErr=0;commit={w:0,r:0,st:[],heard:[]};lastCur=-1;view=words.length?words[0].pg:0;finalTxt='';partial='';$('inp').value='';$('live').textContent='';hints=new Set();render()}
 
 // ---- justering (Needleman-Wunsch, gratis start/slut) ----
 function align(rec,w0){
@@ -257,6 +258,7 @@ function render(){
     if(w.su>=0&&i>0)html+=`<div class="sh">${esc(Q[w.su][0])}</div>`;
     html+=`<span class="w ${s}${i===last+1?' cur':''}" data-i="${i}">${wh(w)}</span>${w.a?`<span class="ay">﴿${w.a.toLocaleString('ar-EG')}﴾</span>`:''} `});
   $('text').innerHTML=html;remaining=c.p;
+  {const n=c.bad+c.sk;if(n>prevErr&&want)beep();prevErr=n}
   {let k=words.findIndex(w=>w.pg===view),u=+$('sura').value;for(let x=k;x>=0;x--)if(words[x].su>=0){u=words[x].su;break}$('sname').textContent=Q[u][0]}
   $('pgInfo').textContent=`Side ${view}`+(p1>p0?` (${view-p0+1} af ${p1-p0+1})`:'');$('prev').disabled=view<=p0;$('next').disabled=view>=p1;
   $('text').classList.toggle('hide',hide);
@@ -274,6 +276,11 @@ function wh(w){if(!tj||!TJ)return esc(D(w.t));if(w.h)return w.h;
   const M=/\p{M}/u;for(let j=0;j<cs.length;j++){if(!M.test(cs[j]))continue;let b=j;while(b>0&&M.test(cs[b]))b--;if(col[b]<0&&col[j]>=0){for(let x=b;x<j;x++)col[x]=col[j]}col[j]=col[b]}
   let o='',j=0;while(j<cs.length){let e=j;while(e<cs.length&&col[e]===col[j])e++;const seg=esc(D(cs.slice(j,e).join('')));o+=col[j]<0?seg:`<span class="t-${TC[col[j]]}">${seg}</span>`;j=e}
   return w.h=o}
+function beep(){if(!snd||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(440,t);o.frequency.setValueAtTime(330,t+0.12);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.35,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.28);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+0.3)}catch(e){}}
+function unlockAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function setSnd(v){snd=v;$('sndB').setAttribute('aria-pressed',v);try{const o=JSON.parse(localStorage.getItem('hifz')||'{}');o.snd=v;localStorage.setItem('hifz',JSON.stringify(o))}catch(e){}}
+$('sndB').onclick=()=>{setSnd(!snd);if(snd){unlockAudio();beep()}};
 const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
 
 // ---- kontroller ----
@@ -309,7 +316,7 @@ function finished(){return words.length&&remaining===0}
 $('mic').onclick=()=>{if(!SR)return;
   if(want){want=false;try{sr.stop()}catch(e){}setUI(false);return}
   if(finished())resetRec();
-  want=true;const r=getSR();
+  if(snd)unlockAudio();want=true;const r=getSR();
   try{r.start()}catch(e){try{r.abort()}catch(_){}sr=null;try{getSR().start()}catch(e2){want=false;setUI(false,'Kunne ikke starte mikrofonen ('+(e2.name||'fejl')+'). Genindlæs siden.');return}}
   setUI(true);setTimeout(()=>document.querySelector('.page').scrollIntoView({block:'start',behavior:'smooth'}),50)};
 const oldReset=$('reset').onclick;$('reset').onclick=()=>{want=false;if(sr){try{sr.abort()}catch(e){}}sess='';partial='';setUI(false);oldReset()};
