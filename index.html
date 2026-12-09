@@ -250,8 +250,8 @@ function track(rec){
     if(p<N&&mn(p,j)&&(!has2||mn(p+1,j+1)||m(p+1,j+1)||p+1>=N)){st[p]='ok';p++;continue} // næsten rigtigt + næste passer
     // gentagelse: hop tilbage til et tidligere ord (to ord i træk skal passe, eller sidste ord)
     let back=-1;
-    for(let b=p-1;b>=Math.max(0,p-60);b--){if(m(b,j)&&(has2?m(b+1,j+1):b>=p-12)){back=b;break}}
-    if(back>=0){for(let x=back;x<p;x++){st[x]='p';heard[x]=''}st[back]='ok';p=back+1;continue}
+    if(has2)for(let b=p-1;b>=Math.max(0,p-60);b--){if(m(b,j)&&m(b+1,j+1)){back=b;break}}
+    if(back>=0){for(let x=back;x<p;x++){if(st[x]!=='ok'){st[x]='p';heard[x]=''}}st[back]='ok';p=back+1;continue}
     if(p>=N)continue;
     // overspring: et af de næste ord passer (to i træk, eller sidste ord og kort spring)
     let fw=-1;for(let k=1;k<=6&&p+k<N;k++){if(m(p+k,j)&&(has2?m(p+k+1,j+1):k<=2)){fw=k;break}}
@@ -260,12 +260,12 @@ function track(rec){
     if(has2&&m(p,j+1))continue;
     if(!has2)continue; // vent på næste ord før vi dømmer
     st[p]='bad';heard[p]=r;p++}
-  return {st,heard}}
+  return {st,heard,p}}
 function render(){
   pending=false;if(!words.length)return;
   const rec=tokens((finalTxt+' '+partial+' '+$('inp').value).trim());
-  const {st,heard}=track(rec);
-  let last=-1;st.forEach((s,i)=>{if(s!=='p')last=i});
+  const {st,heard,p:pos}=track(rec);
+  let last=Math.min(pos,words.length)-1;
   let c={ok:0,bad:0,sk:0,p:0};const errs=[];
   const cur=Math.min(last+1,words.length-1),cp=words[cur].pg;if(cp!==lastCur){lastCur=cp;view=cp}
   const p0=words[0].pg,p1=words[words.length-1].pg;view=Math.max(p0,Math.min(p1,view));
