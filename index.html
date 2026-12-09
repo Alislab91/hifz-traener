@@ -42,7 +42,7 @@ button[hidden]{display:none}
 .shead .ar{font:28px/1.2 "Amiri Quran",serif}
 .stats{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
 .stats b{font-size:18px;color:var(--ink)}
-#text{direction:rtl;text-align:justify;text-align-last:center;font:24px/1.95 "Amiri Quran","Amiri",serif;min-height:120px;word-spacing:1px}
+#text{direction:rtl;text-align:justify;text-align-last:center;font:24px/1.8 "Amiri Quran","Amiri",serif;min-height:120px;word-spacing:1px}
 .w{padding:0 1px;border-radius:6px;transition:color .25s,background .25s}
 .w.p{color:var(--ink)}
 .hide .w.p{color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat;opacity:1;user-select:none}
@@ -233,13 +233,22 @@ function render(){
   $('errs').innerHTML=errs.length?errs.map(e=>`<li><span class="tag ${e.k}">${e.k==='bad'?'Forkert':'Sprunget over'}</span><span>vers ${verseOf(e.i)}:</span><span class="ar">${esc(words[e.i].t)}</span>${e.k==='bad'?`<span>hørt som</span><span class="ar">${esc(e.h)}</span>`:''}</li>`).join(''):'<li>Ingen fejl endnu.</li>';
   if(c.p===0&&rec.length)$('state').textContent=c.bad+c.sk===0?'Alt rigtigt. Barakallahu fik!':'Færdig. Se fejlene herunder.';
 }
-let fitted=-1;
-function fit(){const t=$('text'),pg=document.querySelector('.page'),dock=document.querySelector('.dock');
-  const extra=pg.offsetHeight-t.offsetHeight;const H=window.innerHeight-(dock&&!dock.hidden?dock.offsetHeight:0)-extra-8;
-  let lo=13,hi=34;t.style.minHeight='0';
-  while(hi-lo>0.5){const m=(lo+hi)/2;t.style.fontSize=m+'px';if(t.scrollHeight<=H)lo=m;else hi=m}
-  t.style.fontSize=lo+'px';t.style.minHeight=''}
-addEventListener('resize',()=>{fitted=-1;later()});
+let fitted=-1,fitKey='',fontPx=0,stableH=0,lastW=0;
+// én fast skriftstørrelse for hele udvalget: den største der lader ALLE sider passe
+function fit(){
+  const t=$('text'),pg=document.querySelector('.page'),dock=document.querySelector('.dock');
+  if(!stableH||innerWidth!==lastW){stableH=Math.max(innerHeight,document.documentElement.clientHeight);lastW=innerWidth}
+  const key=words.length+':'+(words[0]&&words[0].pg)+':'+innerWidth;
+  if(key===fitKey&&fontPx){t.style.fontSize=fontPx+'px';return}
+  const extra=pg.offsetHeight-t.offsetHeight;const H=stableH-(dock?dock.offsetHeight:0)-extra-8;
+  const probe=t.cloneNode(false);probe.removeAttribute('id');probe.style.cssText='position:absolute;visibility:hidden;left:0;right:0;min-height:0;width:'+t.clientWidth+'px';t.parentNode.appendChild(probe);
+  const pages={};words.forEach(w=>{(pages[w.pg]=pages[w.pg]||[]).push(w)});
+  let best=34;
+  for(const k in pages){probe.innerHTML=pages[k].map(w=>(w.su>=0?'<div class="sh">x</div>':'')+'<span class="w">'+esc(w.t)+'</span>'+(w.a?'<span class="ay">﴿'+w.a.toLocaleString('ar-EG')+'﴾</span>':'')).join(' ');
+    let lo=13,hi=best;probe.style.fontSize=hi+'px';if(probe.scrollHeight<=H)continue;
+    while(hi-lo>0.5){const m=(lo+hi)/2;probe.style.fontSize=m+'px';if(probe.scrollHeight<=H)lo=m;else hi=m}best=lo}
+  probe.remove();fontPx=Math.floor(best*2)/2;fitKey=key;t.style.fontSize=fontPx+'px'}
+addEventListener('resize',()=>{if(innerWidth!==lastW){fitKey='';fitted=-1;later()}});
 const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
 
 // ---- kontroller ----
