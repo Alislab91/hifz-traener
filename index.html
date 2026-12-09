@@ -42,9 +42,9 @@ button[hidden]{display:none}
 .shead .ar{font:28px/1.2 "Amiri Quran",serif}
 .stats{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
 .stats b{font-size:18px;color:var(--ink)}
-#text{direction:rtl;text-align:justify;font:clamp(24px,4.6vw,32px)/2.25 "Amiri Quran","Amiri",serif;min-height:180px;word-spacing:2px}
-.w{padding:0 2px;border-radius:6px;transition:color .25s,background .25s}
-.w.p{color:var(--mute);opacity:.45}
+#text{direction:rtl;text-align:justify;text-align-last:center;font:24px/1.95 "Amiri Quran","Amiri",serif;min-height:120px;word-spacing:1px}
+.w{padding:0 1px;border-radius:6px;transition:color .25s,background .25s}
+.w.p{color:var(--ink)}
 .hide .w.p{color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat;opacity:1;user-select:none}
 .w.ok{color:var(--ok)}
 .w.bad{color:var(--bad);background:var(--badbg)}
@@ -56,7 +56,8 @@ button[hidden]{display:none}
 body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px;color:var(--mute)}.pager button{height:40px}.pager button:disabled{opacity:.35}
 .sh{text-align:center;font-size:.85em;color:var(--acc);border:1px solid var(--line);border-radius:10px;margin:8px 0;line-height:1.8}
-.ay{font-size:.7em;color:var(--acc);margin:0 4px}
+.ay{font-size:.75em;color:var(--acc);margin:0 2px}
+@media(max-width:600px){.page{padding:10px 8px;border-radius:12px}.shead{margin-bottom:4px;padding-bottom:4px}.shead .ar{font-size:22px}.stats{gap:8px;font-size:12px}.stats b{font-size:14px}.pager{margin-bottom:0}}
 .rec{margin-top:16px;display:grid;gap:10px}
 [hidden]{display:none!important}
 textarea{width:100%;min-height:90px;font:22px/1.7 "Amiri Quran",serif;direction:rtl;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
@@ -223,7 +224,7 @@ function render(){
     if(w.pg!==view)return;
     if(w.su>=0&&i>0)html+=`<div class="sh">${esc(Q[w.su][0])}</div>`;
     html+=`<span class="w ${s}${i===last+1?' cur':''}" data-i="${i}">${esc(w.t)}</span>${w.a?`<span class="ay">﴿${w.a.toLocaleString('ar-EG')}﴾</span>`:''} `});
-  $('text').innerHTML=html;remaining=c.p;
+  $('text').innerHTML=html;remaining=c.p;if(fitted!==view){fitted=view;requestAnimationFrame(fit)}
   {let k=words.findIndex(w=>w.pg===view),u=+$('sura').value;for(let x=k;x>=0;x--)if(words[x].su>=0){u=words[x].su;break}$('sname').textContent=Q[u][0]}
   $('pgInfo').textContent=`Side ${view}`+(p1>p0?` (${view-p0+1} af ${p1-p0+1})`:'');$('prev').disabled=view<=p0;$('next').disabled=view>=p1;
   $('text').classList.toggle('hide',hide);
@@ -232,6 +233,13 @@ function render(){
   $('errs').innerHTML=errs.length?errs.map(e=>`<li><span class="tag ${e.k}">${e.k==='bad'?'Forkert':'Sprunget over'}</span><span>vers ${verseOf(e.i)}:</span><span class="ar">${esc(words[e.i].t)}</span>${e.k==='bad'?`<span>hørt som</span><span class="ar">${esc(e.h)}</span>`:''}</li>`).join(''):'<li>Ingen fejl endnu.</li>';
   if(c.p===0&&rec.length)$('state').textContent=c.bad+c.sk===0?'Alt rigtigt. Barakallahu fik!':'Færdig. Se fejlene herunder.';
 }
+let fitted=-1;
+function fit(){const t=$('text'),pg=document.querySelector('.page'),dock=document.querySelector('.dock');
+  const extra=pg.offsetHeight-t.offsetHeight;const H=window.innerHeight-(dock&&!dock.hidden?dock.offsetHeight:0)-extra-8;
+  let lo=13,hi=34;t.style.minHeight='0';
+  while(hi-lo>0.5){const m=(lo+hi)/2;t.style.fontSize=m+'px';if(t.scrollHeight<=H)lo=m;else hi=m}
+  t.style.fontSize=lo+'px';t.style.minHeight=''}
+addEventListener('resize',()=>{fitted=-1;later()});
 const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
 
 // ---- kontroller ----
@@ -268,7 +276,7 @@ $('mic').onclick=()=>{if(!SR)return;
   if(want){want=false;if(sr){try{sr.stop()}catch(e){}setTimeout(()=>{if(!want&&sr){const s=partial;kill();finalTxt+=' '+s;later();setUI(false)}},1500)}else setUI(false);return}
   if(sr)kill();
   if(finished()){resetRec()}
-  want=true;try{startSR()}catch(e){want=false;setUI(false,'Kunne ikke starte mikrofonen. Genindlæs siden.')}};
+  document.querySelector('.page').scrollIntoView({block:'start',behavior:'smooth'});want=true;try{startSR()}catch(e){want=false;setUI(false,'Kunne ikke starte mikrofonen. Genindlæs siden.')}};
 const oldReset=$('reset').onclick;$('reset').onclick=()=>{want=false;kill();setUI(false);oldReset()};
 
 load();
