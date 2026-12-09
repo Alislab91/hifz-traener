@@ -104,7 +104,7 @@ body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
   <label class="f">Vers<input id="from" type="number" min="1" value="1" inputmode="numeric"></label>
   <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
   <button id="tjB" aria-pressed="false" class="tjb">Tajwid</button>
-  <button id="sndB" aria-pressed="true" class="tjb">Lyd</button>
+  <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
 </div>
 
 <div class="page">
@@ -142,7 +142,7 @@ body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
 <script>
 {
 const $=id=>document.getElementById(id);
-let prevErr=0,snd=true,AC=null,TJ=null,tj=false,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
+let prevErr=0,snd=false,AC=null,TJ=null,tj=false,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
 
 // ---- normalisering ----
 const STRIP=/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
@@ -194,7 +194,7 @@ async function load(){
   const sel=$('sura');
   sel.innerHTML=Q.map((s,i)=>`<option value="${i}">${i+1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
   let saved={};try{saved=JSON.parse(localStorage.getItem('hifz')||'{}')}catch(e){}
-  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);if(saved.tj===true)setTj(true);if(saved.snd===false)setSnd(false);
+  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);if(saved.tj===true)setTj(true);
   sel.disabled=false;build();syncJuz();
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -296,7 +296,7 @@ function wh(w){if(!tj||!TJ)return esc(D(w.t));if(w.h)return w.h;
 function beep(){if(!snd||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(440,t);o.frequency.setValueAtTime(330,t+0.12);
   g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.35,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.28);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+0.3)}catch(e){}}
 function unlockAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
-function setSnd(v){snd=v;$('sndB').setAttribute('aria-pressed',v);try{const o=JSON.parse(localStorage.getItem('hifz')||'{}');o.snd=v;localStorage.setItem('hifz',JSON.stringify(o))}catch(e){}}
+function setSnd(v){snd=v;$('sndB').setAttribute('aria-pressed',v);if(!v&&AC){try{AC.close()}catch(e){}AC=null}}
 $('sndB').onclick=()=>{setSnd(!snd);if(snd){unlockAudio();beep()}};
 const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
 
@@ -316,27 +316,34 @@ $('prev').onclick=()=>{view--;render()};$('next').onclick=()=>{view++;render()};
 $('inp').addEventListener('input',later);
 
 // ---- mikrofon (Web Speech API, Safari/Chrome) ----
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,sess='',lastErr='';
+// Ny genkender for hvert tryk på Start (iOS kan ikke genstarte en gammel), gamle hændelser ignoreres.
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,sess='',lastErr='',gen=0;
 function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg?esc(msg):'')}
 if(SR){$('mic').hidden=false;$('inpLbl').hidden=true;$('inp').hidden=true}
 function flush(){if(sess||partial){finalTxt+=' '+(sess||partial)}sess='';partial='';$('live').textContent='';later()}
-function getSR(){
-  if(sr)return sr;const r=new SR();r.lang='ar-SA';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
-  r.onstart=()=>{lastErr='';setUI(true)};
-  r.onresult=ev=>{let f='',p='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=' '+t;else p+=' '+t}
+function kill(){gen++;const o=sr;sr=null;if(o){o.onstart=o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}}
+function startSR(){
+  const my=++gen,r=new SR();sr=r;sess='';lastErr='';
+  r.lang='ar-SA';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  r.onstart=()=>{if(my===gen)setUI(true)};
+  r.onresult=ev=>{if(my!==gen)return;let f='',p='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=' '+t;else p+=' '+t}
     sess=f;partial=(f+' '+p).trim();$('live').textContent=p.trim();later()};
-  r.onerror=e=>{lastErr=e.error||'';if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setUI(false,'Mikrofonen er ikke tilladt. Tillad mikrofonen for siden i browseren, og slå diktering til på iPhone.')}
+  r.onerror=e=>{if(my!==gen)return;lastErr=e.error||'';if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setUI(false,'Mikrofonen er ikke tilladt. Tillad mikrofonen for siden i browseren, og slå diktering til på iPhone.')}
     else if(e.error==='language-not-supported'){want=false;setUI(false,'Arabisk talegenkendelse er ikke tilgængelig her.')}};
-  r.onend=()=>{flush();if(want){try{r.start();return}catch(e){}want=false;setUI(false,'Mikrofonen stoppede. Tryk Start igen.')}else setUI(false,lastErr&&lastErr!=='aborted'&&lastErr!=='no-speech'?'Stoppet ('+lastErr+'). Tryk Start igen.':'')};
-  return sr=r}
+  r.onend=()=>{if(my!==gen)return;flush();sr=null;
+    if(want){try{startSR();return}catch(e){}want=false;setUI(false,'Mikrofonen stoppede. Tryk Start igen.')}
+    else setUI(false,lastErr&&lastErr!=='aborted'&&lastErr!=='no-speech'?'Stoppet ('+lastErr+'). Tryk Start igen.':'')};
+  r.start();
+}
 function finished(){return words.length&&remaining===0}
 $('mic').onclick=()=>{if(!SR)return;
-  if(want){want=false;try{sr.stop()}catch(e){}setUI(false);return}
+  if(want){want=false;setUI(false);const r=sr;if(r){try{r.stop()}catch(e){}setTimeout(()=>{if(!want&&sr===r){flush();kill();setUI(false)}},800)}else setUI(false);return}
+  if(sr){flush();kill()}
   if(finished())resetRec();
-  if(snd)unlockAudio();want=true;const r=getSR();
-  try{r.start()}catch(e){try{r.abort()}catch(_){}sr=null;try{getSR().start()}catch(e2){want=false;setUI(false,'Kunne ikke starte mikrofonen ('+(e2.name||'fejl')+'). Genindlæs siden.');return}}
-  setUI(true);setTimeout(()=>document.querySelector('.page').scrollIntoView({block:'start',behavior:'smooth'}),50)};
-const oldReset=$('reset').onclick;$('reset').onclick=()=>{want=false;if(sr){try{sr.abort()}catch(e){}}sess='';partial='';setUI(false);oldReset()};
+  if(snd)unlockAudio();want=true;
+  try{startSR();setUI(true)}catch(e){want=false;setUI(false,'Kunne ikke starte mikrofonen ('+(e.name||'fejl')+'). Prøv igen.')}
+  setTimeout(()=>document.querySelector('.page').scrollIntoView({block:'start',behavior:'smooth'}),50)};
+const oldReset=$('reset').onclick;$('reset').onclick=()=>{want=false;kill();sess='';partial='';setUI(false);oldReset()};
 
 load();
 }
