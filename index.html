@@ -50,6 +50,14 @@ button[hidden]{display:none}
 .w.bad{color:var(--bad);background:var(--badbg)}
 .w.sk{color:var(--skip);background:var(--skipbg);text-decoration:line-through 1px}
 .w.hint{color:var(--acc);opacity:.8}
+.tjb{height:44px}.tjb[aria-pressed=true]{background:var(--ink);color:var(--page)}
+.tj .w.ok{color:var(--ink)}
+.w.bad *,.w.sk *,.w.hint *{color:inherit!important}
+.hide .w.p *{color:transparent!important}
+.t-m6{color:light-dark(#000EBC,#8f9cff)}.t-m5{color:light-dark(#2144C1,#7d98ff)}.t-m4{color:light-dark(#4050FF,#97a2ff)}.t-m2{color:light-dark(#3d6fff,#8fb0ff)}
+.t-q{color:light-dark(#DD0008,#ff6066)}.t-ib{color:light-dark(#0a9fdb,#5fd0ff)}.t-is{color:light-dark(#D500B7,#ff6be3)}.t-ik{color:light-dark(#9400A8,#d77ae6)}
+.t-ds{color:light-dark(#4d9f00,#86e03a)}.t-dg{color:light-dark(#169777,#45d1aa)}.t-dn{color:light-dark(#1a8a00,#5ccc48)}.t-dj{color:light-dark(#9a9a9a,#8a8a8a)}.t-g{color:light-dark(#f06a00,#ff9a4d)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px;color:var(--mute)}.legend span b{font-size:16px}
 .w.cur{box-shadow:inset 0 -3px 0 var(--acc)}
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
 .dock button{flex:1 1 0;max-width:150px;padding:0 8px;height:48px}.dock #prev,.dock #next{flex:0 0 52px;font-size:22px}.dock #mic{flex:2 1 0;max-width:220px}.dock button:disabled{opacity:.35}
@@ -89,6 +97,7 @@ h2{font-size:20px;margin:28px 0 8px}
   <label class="f">Surah<select id="sura" disabled><option>Indlæser…</option></select></label>
   <label class="f">Fra vers<input id="from" type="number" min="1" value="1" inputmode="numeric"></label>
   <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
+  <button id="tjB" aria-pressed="true" class="tjb">Tajwid-farver</button>
 </div>
 
 <div class="page">
@@ -96,7 +105,7 @@ h2{font-size:20px;margin:28px 0 8px}
     <div class="stats"><span><b id="sOk">0</b> rigtige</span><span><b id="sBad">0</b> forkerte</span><span><b id="sSk">0</b> sprunget over</span><span><b id="sLeft">0</b> tilbage</span></div>
   </div>
   <div class="pager"><span id="pgInfo"></span><span class="state" id="state"></span></div>
-  <div id="text"><span id="load">Henter Koran-teksten…</span></div>
+  <div id="text" class="tj"><span id="load">Henter Koran-teksten…</span></div>
 
   <div class="rec">
     <nav class="dock" aria-label="Kontroller">
@@ -112,20 +121,21 @@ h2{font-size:20px;margin:28px 0 8px}
   </div>
 </div>
 
+<div class="legend" id="legend"><span><b class="t-g">●</b> Ghunnah</span><span><b class="t-ik">●</b> Ikhfa</span><span><b class="t-is">●</b> Ikhfa shafawi</span><span><b class="t-ib">●</b> Iqlab</span><span><b class="t-dg">●</b> Idgham m. ghunnah</span><span><b class="t-dn">●</b> Idgham u. ghunnah</span><span><b class="t-ds">●</b> Idgham shafawi</span><span><b class="t-dj">●</b> Idgham mutamathilayn/mutajanisayn</span><span><b class="t-q">●</b> Qalqalah</span><span><b class="t-m2">●</b> Madd 2</span><span><b class="t-m4">●</b> Madd munfasil</span><span><b class="t-m5">●</b> Madd muttasil</span><span><b class="t-m6">●</b> Madd lazim 6</span></div>
 <h2>Fejl</h2>
 <ul class="errs" id="errs"><li>Ingen fejl endnu.</li></ul>
 
 <div class="note">
   <p><b>Mikrofon:</b> tryk “Start” nederst og tillad mikrofonen. På iPhone skal Siri eller diktering være slået til (Indstillinger › Generelt › Tastatur › Slå diktering til). En ekstern mikrofon (AirPods, headset) bruges automatisk, når den er tilsluttet.</p>
   <p>Appen tjekker kun ordene, ikke tajwid, udtale eller makharij. Talegenkendelse er lavet til almindelig tale, så langsom, tydelig recitation virker bedst, og enkelte ord kan blive markeret forkert selvom du sagde dem rigtigt.</p>
-  <p>Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0).</p>
+  <p>Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwid-markering fra @quran.ws/tajwid-annotations (CC BY 4.0); farverne er vejledende.</p>
 </div>
 </div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-let Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
+let TJ=null,tj=true,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
 
 // ---- normalisering ----
 const STRIP=/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
@@ -158,14 +168,15 @@ function norm2(t){return t.split(/[\s،.,!?؟]+/).map(norm).filter(Boolean)}
 // ---- data ----
 async function load(){
   try{
-    const res=await fetch('quran.json');const total=1351386;const rd=res.body.getReader();let got=0,parts=[];
+    const res=await fetch('quran.json');const total=1349351;const rd=res.body.getReader();let got=0,parts=[];
     for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent='Henter Koran-teksten… '+Math.min(99,Math.round(got/total*100))+' %'}
     const blob=new Blob(parts);Q=JSON.parse(await blob.text());
+    fetch('tajwid.json').then(r=>r.json()).then(d=>{TJ=d;words.forEach(w=>w.h=null);render()}).catch(()=>{});
   }catch(e){$('load').textContent='Kunne ikke hente teksten. Prøv at genindlæse siden.';return}
   const sel=$('sura');
   sel.innerHTML=Q.map((s,i)=>`<option value="${i}">${i+1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
   let saved={};try{saved=JSON.parse(localStorage.getItem('hifz')||'{}')}catch(e){}
-  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);
+  sel.value=String(saved.s??111);$('from').value=saved.f||1;if(saved.h===false)setHide(false);if(saved.tj===false)setTj(false);
   sel.disabled=false;build();syncJuz();
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -174,15 +185,15 @@ const PAGES=[1,8,13,24,32,37,45,56,65,69,77,84,91,96,101,109,113,120,127,134,142
 function pageOf(id){let lo=0,hi=PAGES.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(PAGES[m]<=id)lo=m;else hi=m-1}return lo+1}
 function build(){
   const si=+$('sura').value,s=Q[si];let f=Math.max(1,Math.min(s[2].length,+$('from').value||1));$('from').value=f;$('from').max=s[2].length;
-  try{localStorage.setItem('hifz',JSON.stringify({s:si,f,h:hide}))}catch(e){}
+  try{localStorage.setItem('hifz',JSON.stringify({s:si,f,h:hide,tj}))}catch(e){}
   if(CUM.length<2){Q.forEach(x=>CUM.push(CUM[CUM.length-1]+x[2].length))}
   const startId=CUM[si]+f;let endId=CUM[si+1];
   if(toJuz!==null){endId=toJuz<29?CUM[JUZ[toJuz+1][0]-1]+JUZ[toJuz+1][1]-1:CUM[114]}
   words=[];let su=0;
   for(let id=startId;id<=endId;id++){while(CUM[su+1]<id)su++;const vi=id-CUM[su]-1,v=Q[su][2][vi],first=words.length;
-    for(const t of v.split(/[  ]+/)){if(!t)continue;const n=norm(t);
-      if(!n&&words.length>first){words[words.length-1].t+=' '+t;continue}
-      if(!n)continue;words.push({t,n,s:skel(n),a:0,pg:pageOf(id),su:(vi===0||id===startId)&&words.length===first?su:-1})}
+    let off=0;for(const t of v.split(/([  ]+)/)){const L=[...t].length;if(!t.trim()){off+=L;continue}const n=norm(t);
+      if(!n&&words.length>first){words[words.length-1].t+=' '+t;off+=L;continue}
+      if(!n){off+=L;continue}words.push({t,n,s:skel(n),a:0,pg:pageOf(id),id,o:off,su:(vi===0||id===startId)&&words.length===first?su:-1});off+=L}
     if(words.length>first)words[words.length-1].a=vi+1}
   resetRec();
 }
@@ -223,7 +234,7 @@ function render(){
     if(s==='bad')errs.push({i,k:'bad',h:heard[i]});if(s==='sk')errs.push({i,k:'sk'});
     if(w.pg!==view)return;
     if(w.su>=0&&i>0)html+=`<div class="sh">${esc(Q[w.su][0])}</div>`;
-    html+=`<span class="w ${s}${i===last+1?' cur':''}" data-i="${i}">${esc(w.t)}</span>${w.a?`<span class="ay">﴿${w.a.toLocaleString('ar-EG')}﴾</span>`:''} `});
+    html+=`<span class="w ${s}${i===last+1?' cur':''}" data-i="${i}">${wh(w)}</span>${w.a?`<span class="ay">﴿${w.a.toLocaleString('ar-EG')}﴾</span>`:''} `});
   $('text').innerHTML=html;remaining=c.p;
   {let k=words.findIndex(w=>w.pg===view),u=+$('sura').value;for(let x=k;x>=0;x--)if(words[x].su>=0){u=words[x].su;break}$('sname').textContent=Q[u][0]}
   $('pgInfo').textContent=`Side ${view}`+(p1>p0?` (${view-p0+1} af ${p1-p0+1})`:'');$('prev').disabled=view<=p0;$('next').disabled=view>=p1;
@@ -234,10 +245,19 @@ function render(){
   if(c.p===0&&rec.length)$('state').textContent=c.bad+c.sk===0?'Alt rigtigt. Barakallahu fik!':'Færdig. Se fejlene herunder.';
 }
 let fitted=-1;
+const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
+function wh(w){if(!tj||!TJ)return esc(w.t);if(w.h)return w.h;
+  const r=TJ[w.id-1]||[],cs=[...w.t],col=new Array(cs.length).fill(-1);
+  for(let k=0;k<r.length;k+=3){const a=r[k]-w.o,b=a+r[k+1];for(let j=Math.max(0,a);j<Math.min(cs.length,b);j++)col[j]=r[k+2]}
+  const M=/\p{M}/u;for(let j=0;j<cs.length;j++){if(!M.test(cs[j]))continue;let b=j;while(b>0&&M.test(cs[b]))b--;if(col[b]<0&&col[j]>=0){for(let x=b;x<j;x++)col[x]=col[j]}col[j]=col[b]}
+  let o='',j=0;while(j<cs.length){let e=j;while(e<cs.length&&col[e]===col[j])e++;const seg=esc(cs.slice(j,e).join(''));o+=col[j]<0?seg:`<span class="t-${TC[col[j]]}">${seg}</span>`;j=e}
+  return w.h=o}
 const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
 
 // ---- kontroller ----
-function setHide(h){hide=h;$('mHide').setAttribute('aria-pressed',h);$('mShow').setAttribute('aria-pressed',!h);if(Q){try{localStorage.setItem('hifz',JSON.stringify({s:+$('sura').value,f:+$('from').value,h}))}catch(e){}}render()}
+function setTj(v){tj=v;$('tjB').setAttribute('aria-pressed',v);$('text').classList.toggle('tj',v);words.forEach(w=>w.h=null);try{const o=JSON.parse(localStorage.getItem('hifz')||'{}');o.tj=v;localStorage.setItem('hifz',JSON.stringify(o))}catch(e){}render()}
+$('tjB').onclick=()=>setTj(!tj);
+function setHide(h){hide=h;$('mHide').setAttribute('aria-pressed',h);$('mShow').setAttribute('aria-pressed',!h);if(Q){try{localStorage.setItem('hifz',JSON.stringify({s:+$('sura').value,f:+$('from').value,h,tj}))}catch(e){}}render()}
 $('mHide').onclick=()=>setHide(true);$('mShow').onclick=()=>setHide(false);
 const JUZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
 $('juz').innerHTML='<option value="">Vælg juz</option>'+JUZ.map((j,i)=>`<option value="${i}">Juz ${i+1} · fra ${j[0]}:${j[1]}</option>`).join('');
