@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hifz">
 <title>Hifz-træner</title>
@@ -51,6 +51,9 @@ button[hidden]{display:none}
 .w.sk{color:var(--skip);background:var(--skipbg);text-decoration:line-through 1px}
 .w.hint{color:var(--acc);opacity:.8}
 .w.cur{box-shadow:inset 0 -3px 0 var(--acc)}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.dock button{flex:1 1 0;max-width:150px;padding:0 8px;height:48px}.dock #prev,.dock #next{flex:0 0 52px;font-size:22px}.dock #mic{flex:2 1 0;max-width:220px}.dock button:disabled{opacity:.35}
+body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px;color:var(--mute)}.pager button{height:40px}.pager button:disabled{opacity:.35}
 .sh{text-align:center;font-size:.85em;color:var(--acc);border:1px solid var(--line);border-radius:10px;margin:8px 0;line-height:1.8}
 .ay{font-size:.7em;color:var(--acc);margin:0 4px}
@@ -91,16 +94,17 @@ h2{font-size:20px;margin:28px 0 8px}
   <div class="shead"><span class="ar" id="sname"></span>
     <div class="stats"><span><b id="sOk">0</b> rigtige</span><span><b id="sBad">0</b> forkerte</span><span><b id="sSk">0</b> sprunget over</span><span><b id="sLeft">0</b> tilbage</span></div>
   </div>
-  <div class="pager"><button id="prev" aria-label="Forrige side">‹ Forrige</button><span id="pgInfo"></span><button id="next" aria-label="Næste side">Næste ›</button></div>
+  <div class="pager"><span id="pgInfo"></span><span class="state" id="state"></span></div>
   <div id="text"><span id="load">Henter Koran-teksten…</span></div>
 
   <div class="rec">
-    <div class="row">
-      <button class="pri" id="mic" hidden>● Start recitation</button>
-      <button id="hint">Vis næste ord</button>
-      <button id="reset">Start forfra</button>
-      <span class="state" id="state"></span>
-    </div>
+    <nav class="dock" aria-label="Kontroller">
+      <button id="prev" aria-label="Forrige side">‹</button>
+      <button id="reset">Forfra</button>
+      <button class="pri" id="mic" hidden>● Start</button>
+      <button id="hint">Hint</button>
+      <button id="next" aria-label="Næste side">›</button>
+    </nav>
     <div class="live" id="live" aria-live="polite"></div>
     <label class="f" for="inp" id="inpLbl">Recitér med tastaturets mikrofon, eller skriv</label>
     <textarea id="inp" dir="rtl" lang="ar" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="بسم الله…"></textarea>
@@ -111,7 +115,7 @@ h2{font-size:20px;margin:28px 0 8px}
 <ul class="errs" id="errs"><li>Ingen fejl endnu.</li></ul>
 
 <div class="note">
-  <p><b>Mikrofon:</b> tryk “Start recitation” og tillad mikrofonen. På iPhone skal Siri eller diktering være slået til (Indstillinger › Generelt › Tastatur › Slå diktering til). En ekstern mikrofon (AirPods, headset) bruges automatisk, når den er tilsluttet.</p>
+  <p><b>Mikrofon:</b> tryk “Start” nederst og tillad mikrofonen. På iPhone skal Siri eller diktering være slået til (Indstillinger › Generelt › Tastatur › Slå diktering til). En ekstern mikrofon (AirPods, headset) bruges automatisk, når den er tilsluttet.</p>
   <p>Appen tjekker kun ordene, ikke tajwid, udtale eller makharij. Talegenkendelse er lavet til almindelig tale, så langsom, tydelig recitation virker bedst, og enkelte ord kan blive markeret forkert selvom du sagde dem rigtigt.</p>
   <p>Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0).</p>
 </div>
@@ -245,7 +249,7 @@ $('inp').addEventListener('input',later);
 
 // ---- mikrofon (Web Speech API, Safari/Chrome) ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,gen=0,done=true;
-function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start recitation';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg||'')}
+function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg||'')}
 if(SR){$('mic').hidden=false;$('inpLbl').hidden=true;$('inp').hidden=true}
 function kill(){gen++;if(sr){const o=sr;sr=null;o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}partial='';$('live').textContent=''}
 function startSR(){
