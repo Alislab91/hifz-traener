@@ -52,6 +52,9 @@ button[hidden]{display:none}
 .w.ok{color:var(--ok)}
 .w.bad{color:var(--bad);background:var(--badbg)}
 .w.sk{color:var(--skip);background:var(--skipbg);text-decoration:line-through 1px}
+.w.fx{color:var(--ink);text-decoration:underline 2px var(--bad);text-underline-offset:6px}
+.w.flash{animation:fl .3s 3;border-radius:6px}
+@keyframes fl{50%{background:var(--badbg);box-shadow:0 0 0 3px var(--bad)}}
 .w.hint{color:var(--acc);opacity:.8}
 .tjb{height:44px}.tjb[aria-pressed=true]{background:var(--ink);color:var(--page)}
 .tj .w.ok{color:var(--ink)}
@@ -241,7 +244,7 @@ function align(rec,w0){
 // Følger reciteren ord for ord. Hopper man tilbage (gentager fra et tidligere ord),
 // nulstilles ordene efter springet, så man kan læse videre derfra.
 function track(rec,init){
-  const N=words.length,st=init&&init.st?init.st.slice():new Array(N).fill('p'),heard=init&&init.heard?init.heard.slice():new Array(N).fill('');let p=init?init.p||0:0;
+  const N=words.length,st=init&&init.st?init.st.slice():new Array(N).fill('p'),heard=init&&init.heard?init.heard.slice():new Array(N).fill('');let p=init?init.p||0:0;const miss=init&&init.miss?init.miss.slice():new Array(N).fill(0);
   const m=(i,j)=>i>=0&&i<N&&j<rec.length&&same(words[i],rec[j]);
   const mn=(i,j)=>i>=0&&i<N&&j<rec.length&&near(words[i],rec[j]);
   const cat=(i,j)=>i+1<N&&j<rec.length&&same({n:words[i].n+words[i+1].n,s:words[i].s+words[i+1].s},rec[j]);
@@ -257,31 +260,34 @@ function track(rec,init){
     if(has2)for(let b=p-1;b>=Math.max(0,p-60);b--){if(m(b,j)&&m(b+1,j+1)){back=b;break}}
     if(back>=0){for(let x=back;x<p;x++){if(st[x]!=='ok'){st[x]='p';heard[x]=''}}st[back]='ok';p=back+1;continue}
     if(p>=N)continue;
-    // overspring: et af de næste ord passer (to i træk, eller sidste ord og kort spring)
-    let fw=-1;for(let k=1;k<=6&&p+k<N;k++){if(m(p+k,j)&&(has2?m(p+k+1,j+1):k<=2)){fw=k;break}}
-    if(fw>0){for(let x=p;x<p+fw;x++)st[x]='sk';st[p+fw]='ok';p+=fw+1;continue}
-    // ekstra ord (støj): næste ord passer med det forventede
-    if(has2&&m(p,j+1))continue;
     if(!has2)continue; // vent på næste ord før vi dømmer
-    st[p]='bad';heard[p]=r;p++}
-  return {st,heard,p}}
+    // ekstra ord (støj): næste ord passer med det forventede
+    if(m(p,j+1)){if(!(p>0&&m(p-1,j))){miss[p]++;heard[p]=r}continue} // forkert, men rettet straks (gentagelse af forrige ord tæller ikke)
+    // man fortsatte korrekt med de NÆSTE to ord: ordet blev sagt forkert (eller ikke hørt) -> vis det rødt og gå videre
+    if(p+2<N&&m(p+1,j)&&m(p+2,j+1)){st[p]=miss[p]?'bad':'sk';p++;j--;continue}
+    if(p+1<N&&m(p+1,j+1)&&!m(p,j)){st[p]='bad';heard[p]=r;miss[p]++;p++;continue}
+    // forkert ord: bliv stående på samme ord, intet nyt vises
+    miss[p]++;heard[p]=r}
+  return {st,heard,p,miss}}
 function render(){
   pending=false;if(!words.length)return;
   // kun den igangværende optagelse genberegnes; tidligere optagelser er låst i 'commit'
   const rec=tokens((partial+' '+$('inp').value).trim());
-  const {st,heard,p:pos}=track(rec,commit);
+  const {st,heard,p:pos,miss}=track(rec,commit);
   st.forEach((s,i)=>{if(s==='ok')seen.add(i);else if(s==='p'&&seen.has(i))st[i]='ok'});
   let last=Math.min(pos,words.length)-1;
   let c={ok:0,bad:0,sk:0,p:0};const errs=[];
   const cur=Math.min(last+1,words.length-1),cp=words[cur].pg;if(cp!==lastCur){lastCur=cp;view=cp}
   const p0=words[0].pg,p1=words[words.length-1].pg;view=Math.max(p0,Math.min(p1,view));
   let html='';words.forEach((w,i)=>{let s=st[i];if(s==='p'&&hints.has(i))s='hint';c[s==='hint'?'p':s]++;
-    if(s==='bad')errs.push({i,k:'bad',h:heard[i]});if(s==='sk')errs.push({i,k:'sk'});
+    if(s==='bad'||(miss[i]&&s!=='sk'))errs.push({i,k:'bad',h:heard[i]});if(s==='sk')errs.push({i,k:'sk'});
+    if(s==='ok'&&miss[i])s='ok fx';
     if(w.pg!==view)return;
     if(w.su>=0&&i>0)html+=`<div class="sh">${esc(Q[w.su][0])}</div>`;
-    html+=`<span class="w ${s}${i===last+1?' cur':''}" data-i="${i}">${wh(w)}</span>${w.a?`<span class="ay">﴿${w.a.toLocaleString('ar-EG')}﴾</span>`:''} `});
+    html+=`<span class="w ${s}${i===last+1?' cur':''}${i===flashI&&flashOn?' flash':''}" data-i="${i}">${wh(w)}</span>${w.a?`<span class="ay">﴿${w.a.toLocaleString('ar-EG')}﴾</span>`:''} `});
   $('text').innerHTML=html;remaining=c.p;
-  {const n=c.bad+c.sk;if(n>prevErr&&want)beep();prevErr=n}
+  {const n=miss.reduce((a,b)=>a+b,0)+c.sk;if(n>prevErr&&want){beep();flash(Math.min(pos,words.length-1))}prevErr=n}
+  c.bad=errs.filter(e=>e.k==='bad').length;
   {let k=words.findIndex(w=>w.pg===view),u=+$('sura').value;for(let x=k;x>=0;x--)if(words[x].su>=0){u=words[x].su;break}$('sname').textContent=Q[u][0]}
   $('pgInfo').textContent=`Side ${view}`+(p1>p0?` (${view-p0+1} af ${p1-p0+1})`:'');$('prev').disabled=view<=p0;$('next').disabled=view>=p1;
   $('text').classList.toggle('hide',hide);
@@ -290,7 +296,8 @@ function render(){
   $('errs').innerHTML=errs.length?errs.map(e=>`<li><span class="tag ${e.k}">${e.k==='bad'?'Forkert':'Sprunget over'}</span><span>vers ${verseOf(e.i)}:</span><span class="ar">${esc(D(words[e.i].t))}</span>${e.k==='bad'?`<span>hørt som</span><span class="ar">${esc(e.h)}</span>`:''}</li>`).join(''):'<li>Ingen fejl endnu.</li>';
   if(c.p===0&&(rec.length||commit.st))$('state').textContent=c.bad+c.sk===0?'Alt rigtigt. Barakallahu fik!':'Færdig. Se fejlene herunder.';
 }
-let fitted=-1;
+let fitted=-1,flashOn=false,flashT=0,flashI=-1;
+function flash(i){flashOn=true;flashI=i;clearTimeout(flashT);const el=$('text').querySelector('.w[data-i="'+i+'"]');if(el)el.classList.add('flash');flashT=setTimeout(()=>{flashOn=false;const e=$('text').querySelector('.w.flash');if(e)e.classList.remove('flash')},900)}
 const D=s=>s.replace(/\u0657/g,'\u08F0').replace(/\u065E/g,'\u08F1').replace(/\u0656/g,'\u08F2').replace(/\u06E4/g,'\u0653').replace(/\u2009/g,' ');
 const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
 function wh(w){if(!tj||!TJ)return esc(D(w.t));if(w.h)return w.h;
