@@ -180,7 +180,9 @@ async function toMono16k(buf) {
 }
 function trim(a) { // fjern stilhed i starten og slutningen (behold 0,2 s)
   const W = 320; let peak = 0; for (let i = 0; i < a.length; i++) peak = Math.max(peak, Math.abs(a[i]));
-  const thr = Math.max(0.01, peak * 0.06);
+  if (peak < 1e-4) return a.subarray(0, 0);
+  if (peak < 0.5) { a = a.slice(); const g = 0.5 / peak; for (let i = 0; i < a.length; i++) a[i] *= g; peak = 0.5; } // lav lyd forstærkes
+  const thr = peak * 0.06;
   const loud = i => { let m = 0; for (let k = i; k < Math.min(a.length, i + W); k++) m = Math.max(m, Math.abs(a[k])); return m > thr; };
   let s = 0; while (s < a.length && !loud(s)) s += W;
   let e = a.length; while (e > s && !loud(Math.max(0, e - W))) e -= W;
@@ -247,24 +249,32 @@ function showNotes() {
 $('notes').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; sel = +li.dataset.i; draw(); showNotes(); };
 
 // ---------- optagelse ----------
-let AC = null, stream = null, node = null, srcN = null, bufs = [], t0 = 0, timer = null;
+let lvl = 0, peakAll = 0, AC = null, stream = null, node = null, srcN = null, bufs = [], t0 = 0, timer = null;
 async function start() {
   if (busy) return;
   loadModel();
   try {
-    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    // ny mikrofon og ny lydmotor hver gang: så virker skift mellem AirPods og telefonens mikrofon
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (AC) { try { AC.close(); } catch (e) {} }
+    AC = new (window.AudioContext || window.webkitAudioContext)();
     await AC.resume();
-    if (!stream || stream.getAudioTracks().every(t => t.readyState === 'ended'))
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
   } catch (e) { st('Mikrofonen kunne ikke startes: ' + e.message); return; }
   bufs = [];
   srcN = AC.createMediaStreamSource(stream);
   node = AC.createScriptProcessor(4096, 1, 1);
-  node.onaudioprocess = ev => bufs.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+  lvl = 0; peakAll = 0;
+  node.onaudioprocess = ev => { const d = new Float32Array(ev.inputBuffer.getChannelData(0)); bufs.push(d); let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); lvl = m; peakAll = Math.max(peakAll, m); };
   srcN.connect(node); node.connect(AC.destination);
   rec = true; t0 = Date.now();
   $('mic').textContent = '■ Stop'; $('mic').className = 'rec';
-  const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); st(`<span class="dot"></span>Optager… ${s} s`); if (s >= 120) stop(); };
+  const tick = () => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    const bar = `<span style="display:inline-block;vertical-align:middle;width:90px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-start:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
+    const warn = s >= 3 && (!bufs.length || peakAll < 0.002) ? '<br>Jeg får ingen lyd fra mikrofonen. Tryk Stop og prøv igen, eller genindlæs siden.' : '';
+    st(`<span class="dot"></span>Optager… ${s} s ${bar}${warn}`); if (s >= 120) stop();
+  };
   tick(); timer = setInterval(tick, 500);
 }
 async function stop() {
