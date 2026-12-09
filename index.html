@@ -92,27 +92,30 @@ h2{font-size:20px;margin:28px 0 8px}
 #load{color:var(--mute);font-size:15px}
 @media(max-width:600px){.wrap{padding:8px 6px 0}h1{font-size:18px;margin:0 0 6px}.bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:6px}.bar>label:nth-child(1){grid-column:span 2}.bar>label:nth-child(2){grid-column:span 3}.bar>label:nth-child(3){grid-column:span 1}
 label.f{font-size:11px;gap:2px}select,input[type=number]{height:36px;font-size:16px;padding:0 6px;width:100%;max-width:none}
-.seg{grid-column:span 4;height:36px}.seg button{flex:1;height:34px;font-size:14px}.tjb{height:36px!important;font-size:14px;padding:0 6px}
+.seg{grid-column:span 3;height:36px}.seg button{flex:1;height:34px;font-size:14px}.tjb{height:36px!important;font-size:14px;padding:0 6px}
 .page{padding:6px 4px;border-radius:10px}.dock{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));gap:6px}.dock button{height:40px;font-size:15px}
 body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
+dialog#info{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(560px,92vw);max-height:80vh;overflow:auto;color:var(--ink);background:#fff}
+dialog#info::backdrop{background:rgb(0 0 0/.35)}dialog#info h3{margin:0 0 8px}dialog#info .note{margin-top:12px}
+dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:0}
+.stats.bottom{margin:16px 0 8px;justify-content:center}
 </style>
 </head>
 <body>
 <div class="wrap">
 
 <div class="bar">
-  <label class="f">Juz<select id="juz"><option value="">Vælg juz</option></select></label>
-  <label class="f">Surah<select id="sura" disabled><option>Indlæser…</option></select></label>
-  <label class="f">Vers<select id="from"><option value="1">1</option></select></label>
+  <label class="f"><select id="juz" aria-label="Juz"><option value="">Vælg juz</option></select></label>
+  <label class="f"><select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select></label>
+  <label class="f"><select id="from" aria-label="Vers"><option value="1">1</option></select></label>
   <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
   <button id="tjB" aria-pressed="false" class="tjb">Tajwid</button>
   <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
+  <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
 </div>
 
 <div class="page">
-  <div class="shead"><span class="ar" id="sname"></span>
-    <div class="stats"><span><b id="sOk">0</b> rigtige</span><span><b id="sBad">0</b> forkerte</span><span><b id="sSk">0</b> sprunget over</span><span><b id="sLeft">0</b> tilbage</span></div>
-  </div>
+  <span id="sname" hidden></span>
   <div class="pager"><span id="pgInfo"></span><span class="state" id="state"></span></div>
   <div id="text"><span id="load">Henter Koran-teksten…</span></div>
 
@@ -130,15 +133,18 @@ body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
   </div>
 </div>
 
+<dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
 <div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
-<h2>Fejl</h2>
-<ul class="errs" id="errs"><li>Ingen fejl endnu.</li></ul>
 
 <div class="note">
   <p><b>Mikrofon:</b> tryk “Start” nederst og tillad mikrofonen. På iPhone skal Siri eller diktering være slået til (Indstillinger › Generelt › Tastatur › Slå diktering til). En ekstern mikrofon (AirPods, headset) bruges automatisk, når den er tilsluttet.</p>
   <p>Appen tjekker kun ordene, ikke tajwid, udtale eller makharij. Talegenkendelse er lavet til almindelig tale, så langsom, tydelig recitation virker bedst, og enkelte ord kan blive markeret forkert selvom du sagde dem rigtigt.</p>
   <p>Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwid-markering fra @quran.ws/tajwid-annotations (CC BY 4.0); farverne er vejledende.</p>
 </div>
+</dialog>
+<h2>Fejl</h2>
+<ul class="errs" id="errs"><li>Ingen fejl endnu.</li></ul>
+<div class="stats bottom"><span><b id="sOk">0</b> rigtige</span><span><b id="sBad">0</b> forkerte</span><span><b id="sSk">0</b> sprunget over</span><span><b id="sLeft">0</b> tilbage</span></div>
 </div>
 
 <script>
@@ -336,6 +342,7 @@ $('inp').addEventListener('input',later);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,sess='',lastErr='',gen=0;
 function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg?esc(msg):'')}
 if(SR){$('mic').hidden=false;$('inpLbl').hidden=true;$('inp').hidden=true}
+$('infoB').onclick=()=>$('info').showModal();$('infoX').onclick=()=>$('info').close();$('info').onclick=e=>{if(e.target===$('info'))$('info').close()};
 function flush(){const t=tokens(sess||partial);if(t.length){commit=track(t,commit)}sess='';partial='';$('live').textContent='';later()}
 function kill(){gen++;const o=sr;sr=null;if(o){o.onstart=o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}}
 function startSR(){
