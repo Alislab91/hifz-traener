@@ -305,6 +305,17 @@ $('text').onclick = e => {
   sel = w.k; render();
   const li = document.querySelector(`.notes li[data-k="${sel}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
+// hifz tæller kun ord-fejl: forkert bogstav eller vokal, et manglende ord. Ikke madd-længde, shadda osv.,
+// og ikke hvordan sidste ord udtales ved et stop (waqf: ة→ه, tanwin→alif, vokalen falder væk).
+const SOFT = new Set(['ا', 'ه', 'ۥ', 'ۦ', 'ء', 'َ', 'ُ', 'ِ', 'ت', 'ن']);
+function hifzErr(n, atStop) {
+  if (n.rule === 'word' || n.rule === 'vowel') return !(n.rule === 'vowel' && atStop);
+  if (!['letter', 'dropped', 'added'].includes(n.rule)) return false;
+  const chs = [...String(n.expected || '') + String(n.heard || '')];
+  if (chs.every(c => ['ا', 'ۥ', 'ۦ', 'َ', 'ُ', 'ِ'].includes(c))) return false; // kun vokal-længde
+  if (atStop && chs.every(c => SOFT.has(c))) return false;
+  return true;
+}
 function hifzPrefix() { const R = RES[cur], P = new Set(R ? R.passed : []); let k = 0; while (P.has(k)) k++; return k; }
 function showNotes() {
   const R = RES[cur];
@@ -403,7 +414,7 @@ async function analyse(audio, id, complete, live) {
     const aya = await refOf(id), total = aya.w.length;
     const ref = Tajwid.recited(aya, heard);
     let out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
-    if (mode === 'hifz') out = out.map(x => { const notes = x.notes.filter(n => n.severity === 'jali'); return Object.assign({}, x, { notes, ok: !notes.length, madd: [] }); });
+    if (mode === 'hifz') out = out.map(x => { const notes = x.notes.filter(n => hifzErr(n, x.stop || x.index === total - 1)); return Object.assign({}, x, { notes, ok: !notes.length, madd: [] }); });
     const missing = x => x.notes.some(n => n.rule === 'word');
     let lastHeard = -1; out.forEach(x => { if (!missing(x)) lastHeard = Math.max(lastHeard, x.index); });
     const reachedEnd = !live && (complete || lastHeard >= total - 1);
