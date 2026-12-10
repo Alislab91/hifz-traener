@@ -427,6 +427,20 @@ async function analyse(audio, id, complete, live) {
     let jumped = false;
     if (listening && [...heard].length >= 10) { const j = await jumpBack(id, heard); if (j) { delete RES[id]; id = j; attemptId = j; jumped = true; } }
     const aya = await refOf(id), total = aya.w.length;
+    // læser man videre ind i næste vers uden pause: find hvor verset slutter i det hørte, bedøm kun dét, og gå videre
+    let intoNext = false; lastTail = 0;
+    if (!complete && id < CUM[114]) {
+      const PP = [...aya.g['0,' + total][0]], nx = await refOf(id + 1), NP = [...nx.g['0,' + nx.w.length][0]].slice(0, 40);
+      const Hc = [...heard], j = prefixEnd(PP.concat(NP), Hc);
+      if (j >= PP.length + 5) {
+        let hb = Hc.length;
+        for (const [t, i1, i2, j1, j2] of Tajwid.opcodes(PP.concat(NP.slice(0, j - PP.length)), Hc))
+          if (i1 <= PP.length && PP.length <= i2) { hb = i2 > i1 ? j1 + Math.round((PP.length - i1) * (j2 - j1) / (i2 - i1)) : j1; break; }
+        lastTail = Math.max(0, endT - (times[hb] ?? endT)) + 0.3;
+        heard = Hc.slice(0, hb).join(''); probs = probs.slice(0, hb); times = times.slice(0, hb).concat([times[hb] ?? endT]);
+        complete = true; intoNext = true;
+      }
+    }
     // hvor langt er man nået? Sammenlign det hørte med begyndelsen af verset (ikke hele verset),
     // så ord man ikke er nået til endnu, ikke bliver bedømt
     let ref, cutAt = -1;
@@ -454,7 +468,7 @@ async function analyse(audio, id, complete, live) {
     const H = [...heard], ops = Tajwid.opcodes(ref.phonemes, H), lo = ops[ops.length - 1];
     const extra = lo && lo[0] === 'insert' && lo[1] === ref.phonemes.length ? lo[4] - lo[3] : 0;
     const beyond = live && lastHeard >= total - 1 && extra >= 4;
-    lastTail = beyond ? Math.max(0, times[times.length - 1] - times[lo[3]]) + 0.35 : 0;
+    if (beyond) lastTail = Math.max(0, times[times.length - 1] - times[lo[3]]) + 0.35;
     if (live) out = out.map(x => x.index >= lastHeard && !beyond && !passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [], pending: true }) : x);
     out = out.map(x => passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x);
     for (const k in okNow) if (okNow[k]) passed.add(+k);
@@ -464,7 +478,7 @@ async function analyse(audio, id, complete, live) {
     const left = total - [...passed].filter(k => k < total).length;
     if (jumped) go(id, true);
     if (!left) return 'done';
-    if (beyond) return 'next'; // videre til næste vers, fejlene står med rødt
+    if (beyond || intoNext) return 'next'; // videre til næste vers, fejlene står med rødt
     if (reachedEnd && out.some(x => x.notes.some(n => n.severity === 'jali'))) beep();
     return reachedEnd ? 'errors' : 'partial';
   } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); return 'error'; }
@@ -537,10 +551,25 @@ function endSegment(blocks) {
   queue = queue.then(async () => {
     const res = await analyse(await joinTo16k(snap, sr), id, false);
     pendingN--;
-    if (res === 'done' || res === 'errors') { if (attemptId === id) attempt = []; }
-    if ((res === 'done' || res === 'errors') && id === cur) { report(res, id); if (cur < CUM[114]) go(cur + 1, true); }
-    else report(res, id);
+    const tail = lastTail;
+    if (res === 'done' || res === 'errors' || res === 'next') { if (attemptId === id) attempt = []; }
+    if ((res === 'done' || res === 'errors' || res === 'next') && id === cur) {
+      report(res === 'next' ? 'errors' : res, id);
+      if (cur < CUM[114]) {
+        await go(cur + 1, true);
+        if (tail > 0.6) { // det man allerede har læst af næste vers, tjekkes med det samme
+          const t = tailOf(snap, tail, sr); attempt = [t]; attemptId = cur; const nid = cur;
+          pendingN++; const r2 = await analyse(await joinTo16k([t], sr), nid, false); pendingN--;
+          if (r2 === 'done' || r2 === 'errors') { attempt = []; report(r2, nid); if (nid === cur && cur < CUM[114]) go(cur + 1, true); }
+        }
+      }
+    } else report(res, id);
   });
+}
+function tailOf(segs, sec, sr) { // de sidste sec sekunder af lyden, som blokke
+  const all = [].concat(...segs), out = []; let need = sec * sr;
+  for (let i = all.length - 1; i >= 0 && need > 0; i--) { out.unshift(all[i]); need -= all[i].length; }
+  return out;
 }
 async function joinTo16k(segs, sr) {
   const gap = Math.round(0.25 * sr);
