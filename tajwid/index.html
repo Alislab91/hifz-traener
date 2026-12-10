@@ -160,15 +160,17 @@ body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-beh
 <h2>Bemærkninger</h2>
 <ul class="notes" id="notes"><li>Recitér det markerede vers for at få bemærkninger.</li></ul>
 <details id="phD" hidden><summary>Hvad modellen hørte (fonetisk)</summary><p>Hørt:</p><div class="ph" id="phH"></div><p>Forventet:</p><div class="ph" id="phE"></div></details>
-<div class="stats bottom"><span><b id="sOk">0</b> fine</span><span><b id="sKh">0</b> tajwed</span><span><b id="sJa">0</b> fejl</span><span><b id="sDone">0</b> vers tjekket</span></div>
+<div class="stats bottom"><span><b id="sOk">0</b> fine</span><span id="sKhW"><b id="sKh">0</b> tajwed</span><span><b id="sJa">0</b> fejl</span><span><b id="sDone">0</b> vers tjekket</span></div>
 
 <dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
 <div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
 <div class="note">
+  <p><b>Hifz (udenad):</b> teksten er skjult, og ordene kommer frem, efterhånden som du læser dem rigtigt. Kun tydelige fejl tæller: forkert ord, bogstav eller vokal, eller et ord du springer over. Tajwed-regler (madd, ghunna osv.) giver ikke fejl her. <b>Tajwed:</b> alt bliver tjekket, også tajwed-reglerne.</p>
   <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk “Start” én gang og recitér. Appen lytter hele tiden: når du holder en lille pause (ca. 1 sekund), tjekker den det, du har læst, mens du kan fortsætte. Ordene bliver farvet: grøn er fint, orange er en tajwed-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Når alle ord i verset er grønne, går appen selv videre til næste vers, så du bare kan fortsætte med at recitere. Ord du har læst rigtigt, forbliver grønne. Tryk “Stop”, når du er færdig.</p>
   <p>Tryk på et andet vers på siden for at vælge det. “Forfra” sletter resultaterne.</p>
   <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server. Lyden sendes ingen steder hen. Stop helst ved waqf-tegnene, hvis du trækker vejret midt i et langt vers.</p>
   <p>Modellen kan tage fejl og erstatter ikke en lærer.</p>
+  <p><a href="../klassisk.html">Gammel hifz-version (telefonens talegenkendelse)</a></p>
   <p><button id="fileB" type="button" style="height:36px;font-size:14px">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden></p>
   <p>Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwed-farver fra @quran.ws/tajwid-annotations (CC BY 4.0).</p>
 </div>
@@ -190,11 +192,13 @@ let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj 
 let sess = null, modelP = null, busy = false, rec = false, sel = -1;
 const RES = {}; // vers-id -> {out, heard, ref}
 const tempo = [];
+let mode = new URLSearchParams(location.search).get('m') === 'tajwed' ? 'tajwed' : 'hifz'; // hifz: kun tydelige fejl (ord, bogstaver, vokaler)
+const HIDE = { hifz: true, tajwed: false };
 const st = h => { $('state').innerHTML = h; };
 const prog = f => { $('prog').hidden = f == null; if (f != null) $('prog').firstElementChild.style.width = Math.round(f * 100) + '%'; };
 function pageOf(id) { let lo = 0, hi = PAGES.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (PAGES[m] <= id) lo = m; else hi = m - 1; } return lo + 1; }
 const suOf = id => { let s = 0; while (CUM[s + 1] < id) s++; return s; };
-const save = () => { try { localStorage.setItem('tajwid', JSON.stringify({ id: cur, tj, hide })); } catch (e) {} };
+const save = () => { try { const o = JSON.parse(localStorage.getItem('tajwid') || '{}'); o.id = cur; o.tj = tj; o.mode = mode; o['hide_' + mode] = hide; localStorage.setItem('tajwid', JSON.stringify(o)); } catch (e) {} };
 
 async function load() {
   Q = await (await fetch('../quran.json')).json();
@@ -203,7 +207,8 @@ async function load() {
   $('sura').disabled = false;
   $('juz').innerHTML = '<option value="">Vælg juz</option>' + JUZ.map((j, i) => `<option value="${i}">Juz ${i + 1} · fra ${j[0]}:${j[1]}</option>`).join('');
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {}
-  setTj(!!saved.tj, true); setHide(!!saved.hide, true);
+  if (!new URLSearchParams(location.search).get('m') && saved.mode) mode = saved.mode;
+  setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
   fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
   await go(saved.id || 1);
 }
@@ -242,7 +247,7 @@ function wh(w) {
 function render() {
   if (!words.length) return;
   const byW = {};
-  for (const id in RES) { const by = {}; RES[id].out.forEach(x => { const o = by[x.index] || (by[x.index] = { ja: false, n: 0 }); o.n += x.notes.length; if (x.notes.some(n => n.severity === 'jali')) o.ja = true; }); byW[id] = by; }
+  for (const id in RES) { const by = {}; RES[id].out.forEach(x => { if (x.pending) return; const o = by[x.index] || (by[x.index] = { ja: false, n: 0 }); o.n += x.notes.length; if (x.notes.some(n => n.severity === 'jali')) o.ja = true; }); byW[id] = by; }
   let html = '';
   words.forEach((w, i) => {
     if (w.su >= 0 && i > 0) html += `<div class="sh">${esc(Q[w.su][0])}</div>`;
@@ -369,11 +374,11 @@ function beep() {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + 0.3); } catch (e) {}
 }
 // complete=false: læseren er måske ikke færdig med verset endnu (pause midt i). Ord efter det sidst hørte vises ikke som fejl.
-async function analyse(audio, id, complete) {
+async function analyse(audio, id, complete, live) {
   busy = true;
   try {
     await loadModel();
-    if (!listening) st('Tjekker…');
+    if (!listening && !live) st('Tjekker…');
     await new Promise(r => setTimeout(r, 20));
     audio = trim(audio);
     if (audio.length < 16000 * 0.4) { if (!listening) st('Jeg hørte næsten ingenting. Prøv igen og tal lidt højere.'); return 'empty'; }
@@ -387,13 +392,16 @@ async function analyse(audio, id, complete) {
     const aya = await refOf(id), total = aya.w.length;
     const ref = Tajwid.recited(aya, heard);
     let out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
+    if (mode === 'hifz') out = out.map(x => { const notes = x.notes.filter(n => n.severity === 'jali'); return Object.assign({}, x, { notes, ok: !notes.length, madd: [] }); });
     const missing = x => x.notes.some(n => n.rule === 'word');
     let lastHeard = -1; out.forEach(x => { if (!missing(x)) lastHeard = Math.max(lastHeard, x.index); });
-    const reachedEnd = complete || lastHeard >= total - 1;
+    const reachedEnd = !live && (complete || lastHeard >= total - 1);
     if (!reachedEnd) out = out.filter(x => !(missing(x) && x.index > lastHeard)); // ikke nået dertil endnu
+    // mens man læser: det sidst hørte ord er måske ikke sagt færdigt endnu, så det bedømmes først senere
     // ord der én gang er læst rigtigt, forbliver grønne; kun de fejlede ord bedømmes igen
     const prev = RES[id], passed = new Set(prev ? prev.passed : []);
-    const okNow = {}; out.forEach(x => { okNow[x.index] = (okNow[x.index] ?? true) && x.ok; });
+    const okNow = {}; out.forEach(x => { if (!x.pending) okNow[x.index] = (okNow[x.index] ?? true) && x.ok; });
+    if (live) out = out.map(x => x.index >= lastHeard && !passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [], pending: true }) : x);
     out = out.map(x => passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x);
     for (const k in okNow) if (okNow[k]) passed.add(+k);
     if (!reachedEnd && prev) { const seen = new Set(out.map(x => x.index)); prev.out.forEach(x => { if (!seen.has(x.index)) out.push(passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x); }); }
@@ -433,7 +441,20 @@ function onBlock(d) {
     seg.push(d);
     if (rms < thr * 0.8) quiet += dt; else { quiet = 0; heardAny = Date.now(); }
     if (quiet >= SIL_END) { segOn = false; loudRun = 0; const s = seg; seg = []; endSegment(s); }
+    else liveCheck();
   }
+}
+// løbende tjek mens man læser (cirka hvert sekund), kun når appen ikke er i gang med noget andet
+let lastLive = 0;
+function liveCheck() {
+  const now = Date.now();
+  if (busy || pendingN || now - lastLive < 1000) return;
+  const n = seg.reduce((s, b) => s + b.length, 0);
+  if (n / AC.sampleRate < 1.2) return;
+  lastLive = now;
+  const id = cur, segs = (attemptId === id ? attempt : []).concat([seg.slice()]), sr = AC.sampleRate;
+  pendingN++;
+  queue = queue.then(async () => { try { if (id === cur && listening) await analyse(await joinTo16k(segs, sr), id, false, true); } finally { pendingN--; } });
 }
 function endSegment(blocks) {
   const n = blocks.reduce((s, b) => s + b.length, 0);
@@ -486,7 +507,7 @@ async function start() {
   const tick = () => {
     if (!listening) return;
     const bar = `<span style="display:inline-block;vertical-align:middle;width:70px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-end:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
-    const what = busy || pendingN ? 'Tjekker…' : segOn ? 'Hører dig…' : 'Lytter. Recitér det markerede vers.';
+    const what = segOn ? 'Hører dig…' : busy || pendingN ? 'Tjekker…' : 'Lytter. Recitér det markerede vers.';
     const warn = Date.now() - t0 > 4000 && !heardAny && lvl < 0.0005 ? ' Jeg får ingen lyd fra mikrofonen.' : '';
     if (!/Flot|ikke rigtige|galt/.test($('state').textContent) || segOn || busy) st(`${bar}<span class="dot"></span>${what}${warn}`);
   };
@@ -529,8 +550,14 @@ $('prev').onclick = () => go(cur - 1);
 $('next').onclick = () => go(cur + 1);
 $('reset').onclick = () => { attempt = []; for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
 $('infoB').onclick = () => $('info').showModal();
-$('mTaj').onclick = () => {};
-$('mHifz').onclick = () => { if (rec) stop(); try { const su = suOf(cur), o = JSON.parse(localStorage.getItem('hifz') || '{}'); o.s = su; o.f = cur - CUM[su]; localStorage.setItem('hifz', JSON.stringify(o)); } catch (e) {} location.href = '../'; }; $('infoX').onclick = () => $('info').close();
+function setMode(m, quiet) {
+  mode = m; $('mHifz').setAttribute('aria-pressed', m === 'hifz'); $('mTaj').setAttribute('aria-pressed', m === 'tajwed');
+  $('sKhW').hidden = m === 'hifz'; document.title = m === 'hifz' ? 'Hifz' : 'Tajwed';
+  history.replaceState(null, '', '?m=' + m);
+  if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; attempt = []; save(); render(); st(''); }
+}
+$('mTaj').onclick = () => setMode('tajwed');
+$('mHifz').onclick = () => setMode('hifz');
 $('info').onclick = e => { if (e.target === $('info')) $('info').close(); };
 
 load().catch(e => st('Kunne ikke hente teksten: ' + esc(e.message)));

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hifz">
+<title>Hifz-træner</title>
+<meta name="claude:search" content="En øve-app til at recitere Koranen udenad: vælg en surah, recitér højt eller med tastaturets diktering, og appen sammenligner ordene med teksten. Rigtige ord vises grønt, forkerte rødt og oversprungne gult, med en liste over fejl. Ligner en mushaf-side der udfyldes mens man reciterer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'DigitalKhatt';src:url(fonts/digitalkhatt.otf) format('opentype');font-display:swap}
+/*
+VOICE: rolig, respektfuld, præcis; et øveværktøj, ikke en plakat.
+IDEA: en mushaf-side der fyldes ud ord for ord, mens man reciterer udenad.
+PICTURE: selve teksten, stort og højre-til-venstre, med farvede ord.
+COLOUR and TYPE: hvidt papir og sort blæk, dyb petroleum som accent, rød for fejl, okker for spring; Amiri Quran + Figtree.
+LAYOUT: smal kontrolbjælke, siden i midten, fejl-liste under; én kolonne på telefon.
+*/
+:root{color-scheme:light;
+--bg:#ffffff;--page:light-dark(#ffffff,#182020);--ink:light-dark(#151a19,#e8eeec);--mute:light-dark(#66706d,#93a19d);
+--line:light-dark(#dde2df,#2a3533);--acc:light-dark(#0b5d5a,#4fc2b8);--ok:light-dark(#0b6b4f,#5fd3a4);--bad:light-dark(#c0362c,#ff7b6e);--skip:light-dark(#a86a00,#f2b544);
+--badbg:light-dark(#fde8e5,#3a1d1a);--skipbg:light-dark(#fff3d6,#3a2d10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 48px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:62ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+select,input[type=number]{font:16px Figtree,sans-serif;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--page);color:var(--ink)}
+select{max-width:260px}input[type=number]{width:84px}
+button{font:600 16px Figtree,sans-serif;height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--page);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#062322)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[hidden]{display:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;height:42px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--page)}
+.page{background:var(--page);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,36px);box-shadow:0 1px 0 var(--line),0 12px 30px -18px rgb(0 0 0/.25)}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap}
+.shead .ar{font:28px/1.2 "Amiri Quran",serif}
+.stats{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.stats b{font-size:18px;color:var(--ink)}
+#text{direction:rtl;text-align:justify;text-align-last:center;font:min(calc((100vw - 22px) / 17),34px)/1.9 "DigitalKhatt","Amiri Quran",serif;min-height:120px;word-spacing:1px}
+.w{padding:0 1px;border-radius:6px;transition:color .25s,background .25s}
+.w.p{color:var(--ink)}
+.hide .w.p{color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat;opacity:1;user-select:none}
+.w.ok{color:var(--ok)}
+.w.bad{color:var(--bad);background:var(--badbg)}
+.w.sk{color:var(--skip);background:var(--skipbg);text-decoration:line-through 1px}
+.w.fx{color:var(--ink);text-decoration:underline 2px var(--bad);text-underline-offset:6px}
+.w.flash{animation:fl .3s 3;border-radius:6px}
+@keyframes fl{50%{background:var(--badbg);box-shadow:0 0 0 3px var(--bad)}}
+.w.cx{color:var(--ink)}
+.w.hint{color:var(--acc);opacity:.8}
+.tjb{height:44px}.tjb[aria-pressed=true]{background:var(--ink);color:var(--page)}
+.tj .w.ok{color:var(--ink)}
+.w.bad *,.w.sk *,.w.hint *{color:inherit!important}
+.hide .w.p *{color:transparent!important}
+.t-g{color:#D46A00}.t-ik,.t-is{color:#B80000}.t-dg,.t-ds{color:#B44FC9}.t-dn,.t-dj{color:#A0A0A0}.t-ib{color:#3366CC}.t-q{color:#2E9E00}
+.t-m4{color:#4057D9}.t-m5{color:#1E3AA8}.t-m6{color:#0A1F7A}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px;color:var(--mute)}.legend span b{font-size:16px}
+.w.cur{box-shadow:inset 0 -3px 0 var(--acc)}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.dock button{flex:1 1 0;max-width:150px;padding:0 8px;height:48px}.dock #prev,.dock #next{flex:0 0 52px;font-size:22px}.dock #mic{flex:2 1 0;max-width:220px}.dock button:disabled{opacity:.35}
+body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px;color:var(--mute)}.pager button{height:40px}.pager button:disabled{opacity:.35}
+.sh{text-align:center;font-size:.85em;color:var(--acc);border:1px solid var(--line);border-radius:10px;margin:8px 0;line-height:1.8}
+.ay{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.55em;padding:0 .2em;margin:0 3px;border:1.5px solid #222;border-radius:999px;font:700 .6em/1 Figtree,system-ui,sans-serif;color:#000;vertical-align:.15em}
+@media(max-width:600px){.page{padding:10px 8px;border-radius:12px}.shead{margin-bottom:4px;padding-bottom:4px}.shead .ar{font-size:22px}.stats{gap:8px;font-size:12px}.stats b{font-size:14px}.pager{margin-bottom:0}}
+.rec{margin-top:16px;display:grid;gap:10px}
+[hidden]{display:none!important}
+textarea{width:100%;min-height:90px;font:22px/1.7 "Amiri Quran",serif;direction:rtl;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.live{direction:rtl;font:20px/1.6 "Amiri Quran",serif;color:var(--mute);min-height:1.6em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.state{font-size:14px;color:var(--mute)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-inline-end:6px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}.w{transition:none}}
+h2{font-size:20px;margin:28px 0 8px}
+.errs{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.errs li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--page);font-size:15px}
+.errs .ar{font:22px/1.4 "Amiri Quran",serif;direction:rtl}
+.tag{font-size:13px;font-weight:700;padding:1px 8px;border-radius:99px}
+.tag.bad{background:var(--badbg);color:var(--bad)}.tag.sk{background:var(--skipbg);color:var(--skip)}
+.note{font-size:14px;color:var(--mute);border-inline-start:3px solid var(--line);padding:4px 12px;margin-top:22px}
+.note p{margin:6px 0}
+#load{color:var(--mute);font-size:15px}
+@media(max-width:600px){.wrap{padding:8px 6px 0}h1{font-size:18px;margin:0 0 6px}.bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:6px}.bar>label:nth-child(1){grid-column:span 2}.bar>label:nth-child(2){grid-column:span 3}.bar>label:nth-child(3){grid-column:span 1}
+label.f{font-size:11px;gap:2px}select,input[type=number]{height:36px;font-size:16px;padding:0 6px;width:100%;max-width:none}
+.seg{grid-column:span 3;height:36px}.seg button{flex:1;height:34px;font-size:14px}.tjb{height:36px!important;font-size:14px;padding:0 6px}
+.page{padding:6px 4px;border-radius:10px}.dock{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));gap:6px}.dock button{height:40px;font-size:15px}
+body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
+dialog#info{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(560px,92vw);max-height:80vh;overflow:auto;color:var(--ink);background:#fff}
+dialog#info::backdrop{background:rgb(0 0 0/.35)}dialog#info h3{margin:0 0 8px}dialog#info .note{margin-top:12px}
+dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:0}
+.stats.bottom{margin:16px 0 8px;justify-content:center}
+.pager.bot{margin:6px 0 0;justify-content:center;gap:12px}
+/* siden ruller inde i body: så skjuler/viser Chrome ikke sin værktøjslinje, og knapperne nederst hopper ikke */
+html{height:100%;overflow:hidden}
+body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none}
+.mode{display:flex;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.mode button{flex:1;border:0;border-radius:0;height:34px;font-size:15px}.mode button[aria-pressed=true]{background:var(--acc);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="mode"><button onclick="location.href='tajwid/?m=hifz'">← Til den nye app (Hifz / Tajwed)</button></div>
+<div class="bar">
+  <label class="f"><select id="juz" aria-label="Juz"><option value="">Vælg juz</option></select></label>
+  <label class="f"><select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select></label>
+  <label class="f"><select id="from" aria-label="Vers"><option value="1">1</option></select></label>
+  <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="true">Skjul tekst</button><button id="mShow" aria-pressed="false">Vis tekst</button></div>
+  <button id="tjB" aria-pressed="false" class="tjb">Tajwed</button>
+  <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
+  <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
+</div>
+
+<div class="page">
+  <span id="sname" hidden></span>
+  <div id="text"><span id="load">Henter Koran-teksten…</span></div>
+  <div class="pager bot"><span id="pgInfo"></span><span class="state" id="state"></span></div>
+
+  <div class="rec">
+    <nav class="dock" aria-label="Kontroller">
+      <button id="prev" aria-label="Forrige side">‹</button>
+      <button id="reset">Forfra</button>
+      <button class="pri" id="mic" hidden>● Start</button>
+      <button id="hint">Hint</button>
+      <button id="next" aria-label="Næste side">›</button>
+    </nav>
+    <div class="live" id="live" aria-live="polite"></div>
+    <label class="f" for="inp" id="inpLbl">Recitér med tastaturets mikrofon, eller skriv</label>
+    <textarea id="inp" dir="rtl" lang="ar" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="بسم الله…"></textarea>
+  </div>
+</div>
+
+<dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
+<div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
+
+<div class="note">
+  <p><b>Mikrofon:</b> tryk “Start” nederst og tillad mikrofonen. På iPhone skal Siri eller diktering være slået til (Indstillinger › Generelt › Tastatur › Slå diktering til). En ekstern mikrofon (AirPods, headset) bruges automatisk, når den er tilsluttet.</p>
+  <p>Appen tjekker kun ordene, ikke tajwed, udtale (det gør Tajwed-delen) eller makharij. Talegenkendelse er lavet til almindelig tale, så langsom, tydelig recitation virker bedst, og enkelte ord kan blive markeret forkert selvom du sagde dem rigtigt.</p>
+  <p>Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwed-markering fra @quran.ws/tajwid-annotations (CC BY 4.0); farverne er vejledende.</p>
+</div>
+</dialog>
+<h2>Fejl</h2>
+<ul class="errs" id="errs"><li>Ingen fejl endnu.</li></ul>
+<div class="stats bottom"><span><b id="sOk">0</b> rigtige</span><span><b id="sBad">0</b> forkerte</span><span><b id="sSk">0</b> sprunget over</span><span><b id="sLeft">0</b> tilbage</span></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let CX=0,fromWant=0,seen=new Set(),commit={st:null,heard:null,p:0},prevErr=0,snd=false,AC=null,TJ=null,tj=false,Q=null,words=[],hints=new Set(),finalTxt='',partial='',hide=true,dict=null,pending=false;
+
+// ---- normalisering ----
+const STRIP=/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
+function norm(s){
+  return s.replace(STRIP,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي')
+   .replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ء/g,'')
+   .replace(/[^ء-ي]/g,'');
+}
+// alif fjernes, undtagen til sidst i ordet (tanwin-fatha: وَسَطًا ≠ وَسَطٌ)
+const skel=s=>s.replace(/ا(?!$)/g,'');
+const endA=(a,b)=>/ا$/.test(a)!==/ا$/.test(b);
+function lev(a,b){
+  if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  let p=Array.from({length:n+1},(_,j)=>j),c=new Array(n+1);
+  for(let i=1;i<=m;i++){c[0]=i;for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));[p,c]=[c,p]}
+  return p[n];
+}
+function same(e,r){
+  if(e.n===r)return true;
+  const a=e.s,b=skel(r);if(a===b)return true;
+  if(endA(e.n,r))return false;
+  const L=Math.max(a.length,b.length);if(L<=2)return false;
+  return lev(a,b)/L<=(L<=4?0.2:L<=6?0.2:0.3);
+}
+// lydnøgle: bogstaver som talegenkendelsen ofte forveksler, slås sammen
+const PH={'ظ':'ض','ذ':'ز','ث':'س','ص':'س','ط':'ت','ق':'ك','ح':'ه','ع':'','غ':'خ','ء':''};
+const phon=s=>s.replace(/[ظذثصطقحعغء]/g,c=>PH[c]);
+// lempelig sammenligning, bruges kun for det ord man forventes at sige nu
+function near(e,r){
+  if(same(e,r))return true;
+  if(endA(e.n,r))return false;
+  const a=e.k||(e.k=phon(e.s)),b=phon(skel(r));if(a===b)return true;
+  if((/^[وف]/.test(a)&&a.slice(1)===b)||(/^[وف]/.test(b)&&b.slice(1)===a))return false; // manglende/ekstra و eller ف er en rigtig fejl
+  const L=Math.max(a.length,b.length);if(L<=2)return false;
+  return lev(a,b)/L<=(L<=4?0.34:0.38);
+}
+function tokens(t){
+  const out=norm2(t);
+  // "يا أيها" -> ét ord som i Uthmani-teksten
+  const r=[];for(let i=0;i<out.length;i++){if(out[i]==='يا'&&out[i+1]&&out[i+1].startsWith('اي')){r.push(out[i]+out[i+1]);i++}else r.push(out[i])}
+  return r;
+}
+function norm2(t){return t.split(/[\s،.,!?؟]+/).map(norm).filter(Boolean)}
+
+// ---- data ----
+async function load(){
+  try{
+    const res=await fetch('quran.json');const total=1349351;const rd=res.body.getReader();let got=0,parts=[];
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent='Henter Koran-teksten… '+Math.min(99,Math.round(got/total*100))+' %'}
+    const blob=new Blob(parts);Q=JSON.parse(await blob.text());
+    fetch('tajwid.json').then(r=>r.json()).then(d=>{TJ=d;words.forEach(w=>w.h=null);render()}).catch(()=>{});
+  }catch(e){$('load').textContent='Kunne ikke hente teksten. Prøv at genindlæse siden.';return}
+  const sel=$('sura');
+  sel.innerHTML=Q.map((s,i)=>`<option value="${i}">${i+1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
+  let saved={};try{saved=JSON.parse(localStorage.getItem('hifz')||'{}')}catch(e){}
+  sel.value=String(saved.s??111);fromWant=saved.f||1;if(saved.h===false)setHide(false);if(saved.tj===true)setTj(true);
+  sel.disabled=false;build();syncJuz();
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const PAGES=[1,8,13,24,32,37,45,56,65,69,77,84,91,96,101,109,113,120,127,134,142,149,153,161,171,177,184,189,194,198,204,210,218,223,227,232,238,241,245,253,256,260,264,267,272,277,282,289,290,294,303,309,316,323,331,339,346,355,364,371,377,385,394,402,409,415,426,434,442,447,451,459,467,474,480,488,494,500,505,508,513,517,520,527,531,538,545,553,559,568,573,580,585,588,595,599,607,615,621,628,634,641,648,656,664,669,672,675,679,683,687,693,701,706,711,715,720,727,734,740,746,752,759,765,773,778,783,790,798,808,817,825,834,842,849,858,863,871,880,884,891,900,908,914,921,927,932,936,941,947,955,966,977,985,992,998,1006,1012,1022,1028,1036,1042,1050,1059,1075,1085,1092,1098,1104,1110,1114,1118,1125,1133,1142,1150,1161,1169,1177,1186,1194,1201,1206,1213,1222,1230,1236,1242,1249,1256,1262,1267,1272,1276,1283,1290,1297,1304,1308,1315,1322,1329,1335,1342,1347,1353,1358,1365,1371,1379,1385,1390,1398,1407,1418,1426,1435,1443,1453,1462,1471,1479,1486,1493,1502,1511,1519,1527,1536,1545,1555,1562,1571,1582,1591,1601,1611,1619,1627,1634,1640,1649,1660,1666,1675,1683,1692,1700,1708,1713,1721,1726,1736,1742,1750,1756,1761,1769,1775,1784,1793,1803,1818,1834,1854,1873,1893,1908,1916,1928,1936,1944,1956,1966,1974,1981,1989,1995,2004,2012,2020,2030,2037,2047,2057,2068,2079,2088,2096,2105,2116,2126,2134,2145,2156,2161,2168,2175,2186,2194,2202,2215,2224,2238,2251,2262,2276,2289,2302,2315,2327,2346,2361,2386,2400,2413,2425,2436,2447,2462,2474,2484,2494,2508,2519,2528,2541,2556,2565,2574,2585,2596,2601,2611,2619,2626,2634,2642,2651,2660,2668,2674,2691,2701,2716,2733,2748,2763,2778,2792,2802,2812,2819,2823,2828,2835,2845,2850,2853,2858,2867,2876,2888,2899,2911,2923,2933,2952,2972,2993,3016,3044,3069,3092,3116,3139,3160,3173,3182,3195,3204,3215,3223,3236,3248,3258,3266,3274,3281,3288,3296,3303,3312,3323,3330,3337,3347,3355,3364,3371,3379,3386,3393,3404,3415,3425,3434,3442,3451,3460,3470,3481,3489,3498,3504,3515,3524,3534,3540,3549,3556,3564,3569,3577,3584,3588,3596,3607,3614,3621,3629,3638,3646,3655,3664,3672,3679,3691,3699,3705,3718,3733,3746,3760,3776,3789,3813,3840,3865,3891,3915,3942,3971,3987,3997,4013,4032,4054,4064,4069,4080,4090,4099,4106,4115,4126,4133,4141,4150,4159,4167,4174,4183,4192,4200,4211,4219,4230,4239,4248,4257,4265,4273,4283,4288,4295,4304,4317,4324,4336,4348,4359,4373,4386,4399,4415,4433,4454,4474,4487,4496,4506,4516,4525,4531,4539,4546,4557,4565,4575,4584,4593,4599,4607,4612,4617,4624,4631,4646,4666,4682,4706,4727,4750,4767,4785,4811,4829,4853,4874,4896,4918,4942,4969,4996,5030,5056,5079,5087,5094,5100,5105,5111,5116,5126,5130,5136,5143,5151,5156,5162,5169,5178,5186,5193,5200,5209,5218,5223,5230,5237,5242,5254,5268,5287,5314,5332,5358,5386,5415,5430,5448,5461,5476,5495,5513,5543,5571,5597,5617,5642,5673,5703,5728,5759,5801,5830,5855,5883,5910,5932,5964,5994,6017,6044,6073,6099,6126,6138,6156,6177,6194,6208,6222];let CUM=[0],toJuz=null,view=0,lastCur=-1,remaining=0;
+function pageOf(id){let lo=0,hi=PAGES.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(PAGES[m]<=id)lo=m;else hi=m-1}return lo+1}
+function build(){
+  const si=+$('sura').value,s=Q[si];let f=Math.max(1,Math.min(s[2].length,fromWant||+$('from').value||1));fromWant=0;
+  if($('from').options.length!==s[2].length||$('from').dataset.s!==String(si)){$('from').innerHTML=s[2].map((_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');$('from').dataset.s=String(si)}
+  $('from').value=String(f);
+  try{localStorage.setItem('hifz',JSON.stringify({s:si,f,h:hide,tj}))}catch(e){}
+  if(CUM.length<2){Q.forEach(x=>CUM.push(CUM[CUM.length-1]+x[2].length))}
+  const startId=CUM[si]+f;let endId=CUM[si+1];
+  if(toJuz!==null){endId=toJuz<29?CUM[JUZ[toJuz+1][0]-1]+JUZ[toJuz+1][1]-1:CUM[114]}
+  // vis hele siden: begynd ved sidens første vers; versene før det valgte er kun til at se (cx)
+  const pgStart=PAGES[pageOf(startId)-1];words=[];let su=0;
+  for(let id=pgStart;id<=endId;id++){while(CUM[su+1]<id)su++;const vi=id-CUM[su]-1,v=Q[su][2][vi],first=words.length;
+    let off=0;for(const t of v.split(/([  ]+)/)){const L=[...t].length;if(!t.trim()){off+=L;continue}const n=norm(t);
+      if(!n&&words.length>first){words[words.length-1].t+=' '+t;off+=L;continue}
+      if(!n){off+=L;continue}words.push({t,n,s:skel(n),a:0,pg:pageOf(id),id,o:off,su:(vi===0||id===pgStart)&&words.length===first?su:-1,cx:id<startId});off+=L}
+    if(words.length>first)words[words.length-1].a=vi+1}
+  CX=words.findIndex(w=>!w.cx);if(CX<0)CX=0;
+  resetRec();
+}
+function resetRec(){prevErr=0;commit={st:null,heard:null,p:0};seen=new Set();lastCur=-1;view=words.length?words[0].pg:0;finalTxt='';partial='';$('inp').value='';$('live').textContent='';hints=new Set();render()}
+
+// ---- justering (Needleman-Wunsch, gratis start/slut) ----
+function align(rec,w0){
+  const m=rec.length,n=Math.min(words.length-w0,m*2+40);
+  const D=[],B=[];for(let i=0;i<=n;i++){D.push(new Float32Array(m+1));B.push(new Uint8Array(m+1))}
+  for(let i=1;i<=n;i++){D[i][0]=i;B[i][0]=1}
+  for(let j=1;j<=m;j++){D[0][j]=j*0.5;B[0][j]=2}
+  for(let i=1;i<=n;i++){const e=words[w0+i-1];for(let j=1;j<=m;j++){
+    const ok=same(e,rec[j-1]);let best=D[i-1][j-1]+(ok?0:1),b=ok?3:4;
+    const del=D[i-1][j]+1;if(del<best){best=del;b=1}
+    const ins=D[i][j-1]+1;if(ins<best){best=ins;b=2}
+    D[i][j]=best;B[i][j]=b}}
+  let bi=0;for(let i=0;i<=n;i++)if(D[i][m]<D[bi][m]||(D[i][m]===D[bi][m]&&i>bi&&B[i][m]!==1))bi=i;
+  const N=words.length-w0,st=new Array(N).fill('p'),heard=new Array(N).fill(''),ri=new Array(N).fill(-1);let i=bi,j=m;
+  while(i>0||j>0){const b=B[i][j];if(b===3||b===4){st[i-1]=b===3?'ok':'bad';heard[i-1]=rec[j-1];ri[i-1]=j-1;i--;j--}else if(b===1){st[i-1]='sk';i--}else j--}
+  return {st,heard,ri};
+}
+
+// Følger reciteren ord for ord. Hopper man tilbage (gentager fra et tidligere ord),
+// nulstilles ordene efter springet, så man kan læse videre derfra.
+function track(rec,init){
+  const N=words.length,st=init&&init.st?init.st.slice():words.map(w=>w.cx?'cx':'p'),heard=init&&init.heard?init.heard.slice():new Array(N).fill('');let p=init&&init.st?init.p:CX;const miss=init&&init.miss?init.miss.slice():new Array(N).fill(0);
+  const m=(i,j)=>i>=0&&i<N&&j<rec.length&&same(words[i],rec[j]);
+  const mn=(i,j)=>i>=0&&i<N&&j<rec.length&&near(words[i],rec[j]);
+  const cat=(i,j)=>i+1<N&&j<rec.length&&same({n:words[i].n+words[i+1].n,s:words[i].s+words[i+1].s},rec[j]);
+  const cat2=(i,j)=>i<N&&j+1<rec.length&&same(words[i],rec[j]+rec[j+1]);
+  for(let j=0;j<rec.length&&p<=N;j++){
+    const r=rec[j],has2=j+1<rec.length;
+    if(p<N&&m(p,j)){st[p]='ok';p++;continue}
+    if(p<N&&cat(p,j)){st[p]=st[p+1]='ok';p+=2;continue}          // to ord hørt som ét
+    if(p<N&&cat2(p,j)){st[p]='ok';p++;j++;continue}              // ét ord hørt som to
+    if(p<N&&mn(p,j)&&(!has2||mn(p+1,j+1)||m(p+1,j+1)||p+1>=N)){st[p]='ok';p++;continue} // næsten rigtigt + næste passer
+    // gentagelse: hop tilbage til et tidligere ord (to ord i træk skal passe, eller sidste ord)
+    let back=-1;
+    if(has2)for(let b=p-1;b>=Math.max(CX,p-60);b--){if(m(b,j)&&m(b+1,j+1)){back=b;break}}
+    if(back>=0){for(let x=back;x<p;x++){if(st[x]!=='ok'){st[x]='p';heard[x]=''}}st[back]='ok';p=back+1;continue}
+    if(p>=N)continue;
+    if(!has2)continue; // vent på næste ord før vi dømmer
+    // ekstra ord (støj): næste ord passer med det forventede
+    if(m(p,j+1)){if(!(p>0&&m(p-1,j))){miss[p]++;heard[p]=r}continue} // forkert, men rettet straks (gentagelse af forrige ord tæller ikke)
+    // man fortsatte korrekt med de NÆSTE to ord: ordet blev sagt forkert (eller ikke hørt) -> vis det rødt og gå videre
+    if(p+2<N&&m(p+1,j)&&m(p+2,j+1)){st[p]=miss[p]?'bad':'sk';p++;j--;continue}
+    if(p+1<N&&m(p+1,j+1)&&!m(p,j)){st[p]='bad';heard[p]=r;miss[p]++;p++;continue}
+    // forkert ord: bliv stående på samme ord, intet nyt vises
+    miss[p]++;heard[p]=r}
+  return {st,heard,p,miss}}
+function render(){
+  pending=false;if(!words.length)return;
+  // kun den igangværende optagelse genberegnes; tidligere optagelser er låst i 'commit'
+  const rec=tokens((partial+' '+$('inp').value).trim());
+  const {st,heard,p:pos,miss}=track(rec,commit);
+  st.forEach((s,i)=>{if(s==='ok')seen.add(i);else if(s==='p'&&seen.has(i))st[i]='ok'});
+  let last=Math.min(pos,words.length)-1;
+  let c={ok:0,bad:0,sk:0,p:0,cx:0};const errs=[];
+  const cur=Math.min(last+1,words.length-1),cp=words[cur].pg;if(cp!==lastCur){lastCur=cp;view=cp}
+  const p0=words[0].pg,p1=words[words.length-1].pg;view=Math.max(p0,Math.min(p1,view));
+  let html='';words.forEach((w,i)=>{let s=st[i];if(s==='p'&&hints.has(i))s='hint';c[s==='hint'?'p':s]++;
+    if(s==='bad'||(miss[i]&&s!=='sk'))errs.push({i,k:'bad',h:heard[i]});if(s==='sk')errs.push({i,k:'sk'});
+    if(s==='ok'&&miss[i])s='ok fx';
+    if(w.pg!==view)return;
+    if(w.su>=0&&i>0)html+=`<div class="sh">${esc(Q[w.su][0])}</div>`;
+    html+=`<span class="w ${s}${i===last+1?' cur':''}${i===flashI&&flashOn?' flash':''}" data-i="${i}">${wh(w)}</span>${w.a?`<span class="ay">${w.a.toLocaleString('ar-EG')}</span>`:''} `});
+  $('text').innerHTML=html;remaining=c.p;
+  {const n=miss.reduce((a,b)=>a+b,0)+c.sk;if(n>prevErr&&want){beep();flash(Math.min(pos,words.length-1))}prevErr=n}
+  c.bad=errs.filter(e=>e.k==='bad').length;
+  {let k=words.findIndex(w=>w.pg===view),u=+$('sura').value;for(let x=k;x>=0;x--)if(words[x].su>=0){u=words[x].su;break}$('sname').textContent=Q[u][0]}
+  $('pgInfo').textContent=`Side ${view}`+(p1>p0?` (${view-p0+1} af ${p1-p0+1})`:'');$('prev').disabled=view<=p0;$('next').disabled=view>=p1;
+  $('text').classList.toggle('hide',hide);
+  $('sOk').textContent=c.ok;$('sBad').textContent=c.bad;$('sSk').textContent=c.sk;$('sLeft').textContent=c.p;
+  const verseOf=i=>{for(let k=i;k<words.length;k++)if(words[k].a)return words[k].a;return ''};
+  $('errs').innerHTML=errs.length?errs.map(e=>`<li><span class="tag ${e.k}">${e.k==='bad'?'Forkert':'Sprunget over'}</span><span>vers ${verseOf(e.i)}:</span><span class="ar">${esc(D(words[e.i].t))}</span>${e.k==='bad'?`<span>hørt som</span><span class="ar">${esc(e.h)}</span>`:''}</li>`).join(''):'<li>Ingen fejl endnu.</li>';
+  if(c.p===0&&(rec.length||commit.st))$('state').textContent=c.bad+c.sk===0?'Alt rigtigt. Barakallahu fik!':'Færdig. Se fejlene herunder.';
+}
+let fitted=-1,flashOn=false,flashT=0,flashI=-1;
+function flash(i){flashOn=true;flashI=i;clearTimeout(flashT);const el=$('text').querySelector('.w[data-i="'+i+'"]');if(el)el.classList.add('flash');flashT=setTimeout(()=>{flashOn=false;const e=$('text').querySelector('.w.flash');if(e)e.classList.remove('flash')},900)}
+const D=s=>s.replace(/\u0657/g,'\u08F0').replace(/\u065E/g,'\u08F1').replace(/\u0656/g,'\u08F2').replace(/\u06E4/g,'\u0653').replace(/\u2009/g,' ');
+const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
+function wh(w){if(!tj||!TJ)return esc(D(w.t));if(w.h)return w.h;
+  const r=TJ[w.id-1]||[],cs=[...w.t],col=new Array(cs.length).fill(-1);
+  for(let k=0;k<r.length;k+=3){const a=r[k]-w.o,b=a+r[k+1];for(let j=Math.max(0,a);j<Math.min(cs.length,b);j++)col[j]=r[k+2]}
+  const M=/\p{M}/u;for(let j=0;j<cs.length;j++){if(!M.test(cs[j]))continue;let b=j;while(b>0&&M.test(cs[b]))b--;if(col[b]<0&&col[j]>=0){for(let x=b;x<j;x++)col[x]=col[j]}col[j]=col[b]}
+  let o='',j=0;while(j<cs.length){let e=j;while(e<cs.length&&col[e]===col[j])e++;const seg=esc(D(cs.slice(j,e).join('')));o+=col[j]<0?seg:`<span class="t-${TC[col[j]]}">${seg}</span>`;j=e}
+  return w.h=o}
+function beep(){if(!snd||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(440,t);o.frequency.setValueAtTime(330,t+0.12);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.35,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.28);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+0.3)}catch(e){}}
+function unlockAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function setSnd(v){snd=v;$('sndB').setAttribute('aria-pressed',v);if(!v&&AC){try{AC.close()}catch(e){}AC=null}}
+$('sndB').onclick=()=>{setSnd(!snd);if(snd){unlockAudio();beep()}};
+const later=()=>{if(!pending){pending=true;requestAnimationFrame(render)}};
+
+// ---- kontroller ----
+function setTj(v){tj=v;$('tjB').setAttribute('aria-pressed',v);$('text').classList.toggle('tj',v);words.forEach(w=>w.h=null);try{const o=JSON.parse(localStorage.getItem('hifz')||'{}');o.tj=v;localStorage.setItem('hifz',JSON.stringify(o))}catch(e){}render()}
+$('tjB').onclick=()=>setTj(!tj);
+function setHide(h){hide=h;$('mHide').setAttribute('aria-pressed',h);$('mShow').setAttribute('aria-pressed',!h);if(Q){try{localStorage.setItem('hifz',JSON.stringify({s:+$('sura').value,f:+$('from').value,h,tj}))}catch(e){}}render()}
+$('mHide').onclick=()=>setHide(true);$('mShow').onclick=()=>setHide(false);
+const JUZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+$('juz').innerHTML='<option value="">Vælg juz</option>'+JUZ.map((j,i)=>`<option value="${i}">Juz ${i+1} · fra ${j[0]}:${j[1]}</option>`).join('');
+function syncJuz(){const s=+$('sura').value+1,f=+$('from').value;const i=JUZ.findIndex(j=>j[0]===s&&j[1]===f);$('juz').value=i>=0?String(i):''}
+$('juz').onchange=()=>{if(!Q)return;const v=$('juz').value;if(v===''){toJuz=null;build();return}toJuz=+v;const j=JUZ[+v];$('sura').value=String(j[0]-1);fromWant=j[1];build()};
+$('sura').onchange=()=>{fromWant=1;toJuz=null;build();syncJuz()};$('from').onchange=()=>{toJuz=null;build();syncJuz()};
+$('reset').onclick=()=>{resetRec();$('state').textContent=''};
+$('hint').onclick=()=>{const el=$('text').querySelector('.w.p');if(el){hints.add(+el.dataset.i);render()}};
+$('prev').onclick=()=>{view--;render()};$('next').onclick=()=>{view++;render()};
+$('inp').addEventListener('input',later);
+// ord-for-ord-oplæsning (Quran.com's ord-lyd), tryk på et ord
+const wbw = new Audio(); let wbwOn = false;
+wbw.onplay = () => { wbwOn = true; }; wbw.onended = wbw.onpause = () => { setTimeout(() => { wbwOn = false; }, 300); };
+function say(s, a, k) {
+  const n = x => String(x).padStart(3, '0'), f = `${n(s)}_${n(a)}_${n(k)}.mp3`;
+  wbw.onerror = () => { if (!wbw.src.includes('verses.quran.com')) { wbw.src = 'https://verses.quran.com/wbw/' + f; wbw.play().catch(() => {}); } };
+  wbw.src = 'https://audio.qurancdn.com/wbw/' + f; wbw.play().catch(() => {});
+}
+$('text').addEventListener('click',e=>{const el=e.target.closest('.w');if(!el)return;const i=+el.dataset.i,w=words[i];let k=1;for(let x=i-1;x>=0&&words[x].id===w.id;x--)k++;const su=w.id>CUM[CUM.length-1]?0:(()=>{let u=0;while(CUM[u+1]<w.id)u++;return u})();say(su+1,w.id-CUM[su],k)});
+
+// ---- mikrofon (Web Speech API, Safari/Chrome) ----
+// Ny genkender for hvert tryk på Start (iOS kan ikke genstarte en gammel), gamle hændelser ignoreres.
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,want=false,sess='',lastErr='',gen=0;
+function setUI(on,msg){$('mic').textContent=on?'■ Stop':'● Start';$('state').innerHTML=on?'<span class="dot"></span>Lytter…':(msg?esc(msg):'')}
+if(SR){$('mic').hidden=false;$('inpLbl').hidden=true;$('inp').hidden=true}
+$('infoB').onclick=()=>$('info').showModal();window._x=()=>{try{const si=+$('sura').value,f=+$('from').value||1;let c=0;for(let i=0;i<si;i++)c+=Q[i][2].length;const o=JSON.parse(localStorage.getItem('tajwid')||'{}');o.id=c+f;localStorage.setItem('tajwid',JSON.stringify(o))}catch(e){}location.href='tajwid/'};$('infoX').onclick=()=>$('info').close();$('info').onclick=e=>{if(e.target===$('info'))$('info').close()};
+function flush(){const t=tokens(sess||partial);if(t.length){commit=track(t,commit)}sess='';partial='';$('live').textContent='';later()}
+function kill(){gen++;const o=sr;sr=null;if(o){o.onstart=o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}}
+function startSR(){
+  const my=++gen,r=new SR();sr=r;sess='';lastErr='';
+  r.lang='ar-SA';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  r.onstart=()=>{if(my===gen)setUI(true)};
+  r.onresult=ev=>{if(my!==gen)return;let f='',p='';for(let i=0;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)f+=' '+t;else p+=' '+t}
+    const nt=(f+' '+p).trim(),pt=tokens(partial),nk=tokens(nt);
+    // iOS erstatter nogle gange hele teksten med kun den seneste sætning: lås det forrige fast først
+    if(pt.length>=2&&(nk.length<pt.length-1||nk.slice(0,2).join(' ')!==pt.slice(0,2).join(' ')))commit=track(pt,commit);
+    sess=f;partial=nt;$('live').textContent=p.trim();later()};
+  r.onerror=e=>{if(my!==gen)return;lastErr=e.error||'';if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setUI(false,'Mikrofonen er ikke tilladt. Tillad mikrofonen for siden i browseren, og slå diktering til på iPhone.')}
+    else if(e.error==='language-not-supported'){want=false;setUI(false,'Arabisk talegenkendelse er ikke tilgængelig her.')}};
+  r.onend=()=>{if(my!==gen)return;flush();sr=null;
+    if(want){try{startSR();return}catch(e){}want=false;setUI(false,'Mikrofonen stoppede. Tryk Start igen.')}
+    else setUI(false,lastErr&&lastErr!=='aborted'&&lastErr!=='no-speech'?'Stoppet ('+lastErr+'). Tryk Start igen.':'')};
+  r.start();
+}
+function finished(){return words.length&&remaining===0}
+$('mic').onclick=()=>{if(!SR)return;
+  if(want){want=false;setUI(false);const r=sr;if(r){try{r.stop()}catch(e){}setTimeout(()=>{if(!want&&sr===r){flush();kill();setUI(false)}},800)}else setUI(false);return}
+  if(sr){flush();kill()}
+  if(finished())resetRec();
+  if(snd)unlockAudio();want=true;
+  try{startSR();setUI(true)}catch(e){want=false;setUI(false,'Kunne ikke starte mikrofonen ('+(e.name||'fejl')+'). Prøv igen.')}
+  setTimeout(()=>document.querySelector('.page').scrollIntoView({block:'start',behavior:'smooth'}),50)};
+const oldReset=$('reset').onclick;$('reset').onclick=()=>{want=false;kill();sess='';partial='';setUI(false);oldReset()};
+
+load();
+}
+</script>
+</body>
+</html>
