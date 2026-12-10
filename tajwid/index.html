@@ -282,7 +282,7 @@ async function go(id, auto) {
     $('from').innerHTML = Q[su][2].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
   }
   $('from').value = String(id - CUM[su]);
-  const j = JUZ.findIndex(x => CUM[x[0] - 1] + x[1] === id); $('juz').value = j >= 0 ? String(j) : '';
+  let j = 0; JUZ.forEach((x, i) => { if (CUM[x[0] - 1] + x[1] <= id) j = i; }); $('juz').value = String(j); // den juz verset ligger i
   if (p !== view || !words.length) await buildPage(p);
   render();
   { const el = document.querySelector('#text .w.ca'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
