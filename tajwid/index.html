@@ -129,6 +129,7 @@ html{height:100%;overflow:hidden}
 body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none}
 .mode{display:flex;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .mode button{flex:1;border:0;border-radius:0;height:34px;font-size:15px}.mode button[aria-pressed=true]{background:var(--acc);color:#fff}
+.hide .w.hd.ja{background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) bottom/100% 3px no-repeat}
 </style>
 </head>
 <body>
@@ -249,11 +250,14 @@ function render() {
   const byW = {};
   for (const id in RES) { const by = {}; RES[id].out.forEach(x => { if (x.pending) return; const o = by[x.index] || (by[x.index] = { ja: false, n: 0 }); o.n += x.notes.length; if (x.notes.some(n => n.severity === 'jali')) o.ja = true; }); byW[id] = by; }
   let html = '';
+  // hifz: kun ord læst rigtigt i rækkefølge kommer frem; kun det ord, man er nået til, kan blive rødt (uden at vise det)
+  const pre = hifzPrefix();
   words.forEach((w, i) => {
     if (w.su >= 0 && i > 0) html += `<div class="sh">${esc(Q[w.su][0])}</div>`;
     let c = 'w';
     const r = byW[w.id] && byW[w.id][w.k];
-    if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
+    if (mode === 'hifz' && w.id === cur) c += w.k < pre ? ' ok' : w.k === pre && r && (r.ja || r.n) ? ' ja hd' : ' hd';
+    else if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
     else if (w.id >= cur) c += ' hd';
     if (w.id === cur) c += ' ca';
     if (w.id === cur && w.k === sel) c += ' sel';
@@ -301,8 +305,15 @@ $('text').onclick = e => {
   sel = w.k; render();
   const li = document.querySelector(`.notes li[data-k="${sel}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
+function hifzPrefix() { const R = RES[cur], P = new Set(R ? R.passed : []); let k = 0; while (P.has(k)) k++; return k; }
 function showNotes() {
   const R = RES[cur];
+  if (R && mode === 'hifz') {
+    const pre = hifzPrefix(), x = R.out.find(x => x.index === pre && x.notes.length);
+    $('phD').hidden = true;
+    $('notes').innerHTML = x ? x.notes.map(n => `<li>Ord ${pre + 1} er ikke rigtigt${hide ? '' : `: <span class="ar">${esc(D(x.word))}</span>`}<span class="m">${esc(n.msg.da)}</span></li>`).join('') : `<li>${pre} ord læst rigtigt indtil nu.</li>`;
+    return;
+  }
   if (!R) { $('notes').innerHTML = '<li>Recitér det markerede vers for at få bemærkninger.</li>'; $('phD').hidden = true; return; }
   const items = [];
   R.out.forEach(x => {
