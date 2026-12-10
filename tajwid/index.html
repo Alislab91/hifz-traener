@@ -103,7 +103,8 @@ dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:
 .w.ja{color:var(--bad);background:var(--badbg)}
 .w.kh *,.w.ja *{color:inherit!important}
 .tj .w.ok{color:var(--ink);background:var(--okbg)}
-.vs.ca{background:#e9f2f1;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:.18em 0;border-radius:4px}
+.vs.ca{background:#e9f2f1;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:.12em 0;border-radius:4px}
+.w{position:relative} /* ordene (og stregerne for skjulte ord) tegnes oven på versets baggrund */
 .w.nx{background:#c9e2dd;box-shadow:0 0 0 2px #c9e2dd}
 .hide .w.hd.nx{background:#c9e2dd repeating-linear-gradient(90deg,var(--acc) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat}
 .w.sel{box-shadow:0 0 0 2px var(--acc)}
@@ -343,9 +344,21 @@ function loadModel() {
     const rd = res.body.getReader(); const parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; prog(Math.min(1, got / total)); }
     const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
-    ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = new URL('ort/', location.href).href;
+    const wasmPaths = new URL('ort/', location.href).href;
     st('Starter modellen…');
-    sess = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+    try { // helst i baggrunden (Web Worker), så siden ikke fryser
+      const w = new Worker('hear-worker.js'); let n = 0; const waits = {};
+      w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
+      const call = (msg, tr) => new Promise((ok, bad) => { const id = ++n; waits[id] = d => d.err ? bad(new Error(d.err)) : ok(d); w.postMessage(Object.assign({ id }, msg), tr || []); });
+      await call({ type: 'init', buf: buf.slice(0), wasmPaths });
+      hearFn = async a => { const c = a.slice(); return (await call({ type: 'hear', audio: c }, [c.buffer])).h; };
+      sess = { worker: w };
+    } catch (e) {
+      console.warn('worker', e);
+      ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = wasmPaths;
+      sess = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+      hearFn = a => Tajwid.hear(a, runModel);
+    }
     prog(null); if (!rec) st('Klar.');
     return sess;
   })();
@@ -366,8 +379,8 @@ async function toMono16k(buf) {
   return (await oc.startRendering()).getChannelData(0);
 }
 // ---------- sporing: hvor er læseren, og hvilke ord er læst rigtigt (track.js) ----------
-let trk = null;
-function newTracker() { trk = new Track.Tracker({ refOf, hear: a => Tajwid.hear(a, runModel), maxId: CUM[114], mode, id: cur, tempo }); }
+let trk = null, hearFn = null;
+function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], mode, id: cur, tempo }); }
 function nextWord() { return trk && trk.cur === cur ? trk.next : 0; }
 function syncRes() { for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
 function errorsIn(id) { const R = RES[id]; return R ? R.out.filter(x => !x.ok).length : 0; }

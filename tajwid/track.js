@@ -119,7 +119,7 @@ class Tracker {
     if (now - this.anchor < 0.35) return [];
     let t0;
     { const target = Math.max(0, this.pos - 2); let tw = null; for (const [t, k] of this.wt) if (k === target) tw = t;
-      t0 = tw != null ? Math.min(tw - 0.25, now - 4) : now - 12; t0 = Math.max(t0, this.anchor, now - 12); }
+      t0 = tw != null ? Math.min(tw - 0.25, now - 3) : now - 10; t0 = Math.max(t0, this.anchor, now - 10); }
     let audio = this.audioFrom(t0);
     let peak = 0; for (let k = 0; k < audio.length; k++) peak = Math.max(peak, Math.abs(audio[k]));
     if (peak < 1e-4) return [];
@@ -191,7 +191,8 @@ class Tracker {
     const wordAt = p => { let k = 0; while (k < nW - 1 && sp[k][1] <= p) k++; return k; };
     const p0 = loc(L.p0), s = wordAt(p0), atStart = sp[s][0] === p0;
     const sJ = atStart ? s : s + 1;
-    const back = (L.kind === 'jump' || start[L.p0] > 0 || L.h0 >= 4) && s < this.pos - 1; // hop, eller begyndelsen af vinduet passer ikke
+    // tilbage: et hop i det hørte, eller vinduet begynder et sted, der ikke passer med, hvor man var på det tidspunkt
+    const back = s < this.pos - 1 && (L.kind === 'jump' || (L.h0 >= 4 && this.posAt(times[L.h0]) >= s + 2) || (L.h0 < 4 && start[L.p0] > 0));
     const V = this.verse(id);
     if (back) {
       // forfra / nogle ord tilbage: fejl fra og med ord s bedømmes igen, og ord der blev bedømt ud fra lyd efter
@@ -215,7 +216,7 @@ class Tracker {
     const wl = sp[e][1] - sp[e][0], reached = p1 - sp[e][0] >= Math.min(wl - 2, Math.ceil(wl * 0.6)); // ordet er (næsten) sagt helt
     this.wt = this.wt.filter(([t]) => t < times[0]).concat(wordTimes());
     this.pos = e;
-    const ends = final && e === nW - 1 && p1 - sp[e][0] >= Math.min(wl - 3, Math.ceil(wl * 0.5)); // pause ved versets sidste ord
+    const ends = final && e === nW - 1 && p1 - sp[e][0] >= Math.min(wl - 1, Math.max(3, Math.ceil(wl * 0.3))); // pause ved versets sidste ord
     let eJ = final ? (reached || ends ? e : e - 1) : e - 1;
     // passer de sidste to ord dårligt, er appen måske ikke sikker på, hvor man er (man er gået tilbage, eller læser forkert):
     // så venter bedømmelsen af dem, til mere er hørt
@@ -223,7 +224,7 @@ class Tracker {
       const pa = cs.off + sp[e - 1][0], ha = L.at.get(pa);
       if (ha != null) { const Pp = P.slice(pa, L.p1), Hh = H.slice(ha, L.h1); if (C.distance(Pp, Hh) > 0.45 * Math.max(Pp.length, Hh.length)) eJ = e - 2; }
     }
-    if (eJ >= sJ) this.next = eJ + 1;
+    if (eJ >= sJ) this.next = Math.max(this.next, eJ + 1); // markeringen går kun frem (undtagen når man går tilbage)
     if (eJ >= sJ) this.judge(id, s, sJ, eJ, H.slice(L.h0), probs.slice(L.h0), times.slice(L.h0), final, final && eJ === e, tOf, e);
     if (ends) {
       this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0;
