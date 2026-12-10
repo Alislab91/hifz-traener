@@ -315,6 +315,13 @@ function hifzErr(n, atStop) {
   if (atStop && chs.every(c => SOFT.has(c))) return false;
   return true;
 }
+function prefixEnd(P, H) { // den længde af versets begyndelse, der passer bedst til det hørte
+  const n = P.length, m = H.length; let prev = new Int32Array(n + 1), cur = new Int32Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) { cur[0] = i; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (H[i - 1] === P[j - 1] ? 0 : 1)); [prev, cur] = [cur, prev]; }
+  let bj = 0; for (let j = 1; j <= n; j++) if (prev[j] < prev[bj]) bj = j;
+  return bj;
+}
 async function jumpBack(id, heard) {
   const H = [...heard], score = async c => { const a = await refOf(c), P = [...a.g['0,' + a.w.length][0]]; return Tajwid.distance(H, P.slice(0, H.length)) / H.length; };
   const dCur = await score(id); let best = 0, bd = 1;
@@ -420,9 +427,21 @@ async function analyse(audio, id, complete, live) {
     let jumped = false;
     if (listening && [...heard].length >= 10) { const j = await jumpBack(id, heard); if (j) { delete RES[id]; id = j; attemptId = j; jumped = true; } }
     const aya = await refOf(id), total = aya.w.length;
-    const ref = Tajwid.recited(aya, heard);
+    // hvor langt er man nået? Sammenlign det hørte med begyndelsen af verset (ikke hele verset),
+    // så ord man ikke er nået til endnu, ikke bliver bedømt
+    let ref, cutAt = -1;
+    if (!complete) {
+      const full = Tajwid.decodeSeg(aya.g['0,' + total], aya.w, 0, total), j = prefixEnd(full.phonemes, [...heard]);
+      let e = full.spans.findIndex(([a, z]) => j <= z); if (e < 0) e = total - 1;
+      if (e < total - 1) {
+        const cut = full.spans[e][1];
+        ref = Tajwid.join([[{ words: full.words.slice(0, e + 1), phonemes: full.phonemes.slice(0, cut), spans: full.spans.slice(0, e + 1), units: full.units.filter(u => u.e <= cut && u.word <= e) }, 0]]);
+        cutAt = e;
+      }
+    }
+    if (!ref) ref = Tajwid.recited(aya, heard);
     let out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
-    if (mode === 'hifz') out = out.map(x => { const notes = x.notes.filter(n => hifzErr(n, x.stop || x.index === total - 1)); return Object.assign({}, x, { notes, ok: !notes.length, madd: [] }); });
+    if (mode === 'hifz') out = out.map(x => { const notes = x.notes.filter(n => hifzErr(n, x.stop || x.index === total - 1 || x.index === cutAt)); return Object.assign({}, x, { notes, ok: !notes.length, madd: [] }); });
     const missing = x => x.notes.some(n => n.rule === 'word');
     let lastHeard = -1; out.forEach(x => { if (!missing(x)) lastHeard = Math.max(lastHeard, x.index); });
     const reachedEnd = !live && (complete || lastHeard >= total - 1);
@@ -434,7 +453,7 @@ async function analyse(audio, id, complete, live) {
     // læser man videre ind i næste vers uden pause, er der hørt mere efter versets sidste lyd: så er sidste ord sagt færdigt
     const H = [...heard], ops = Tajwid.opcodes(ref.phonemes, H), lo = ops[ops.length - 1];
     const extra = lo && lo[0] === 'insert' && lo[1] === ref.phonemes.length ? lo[4] - lo[3] : 0;
-    const beyond = live && lastHeard >= total - 1 && extra >= 5;
+    const beyond = live && lastHeard >= total - 1 && extra >= 4;
     lastTail = beyond ? Math.max(0, times[times.length - 1] - times[lo[3]]) + 0.35 : 0;
     if (live) out = out.map(x => x.index >= lastHeard && !beyond && !passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [], pending: true }) : x);
     out = out.map(x => passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x);
@@ -463,7 +482,7 @@ process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n
 registerProcessor('tap',Tap)`;
 let stream = null, node = null, srcN = null, listening = false, lvl = 0, timer = null;
 let seg = [], segOn = false, quiet = 0, loudRun = 0, floor = 0.003, pre = [], attempt = [], attemptId = 0, queue = Promise.resolve(), pendingN = 0, heardAny = 0;
-const SIL_END = 1.1; // sekunders pause, før appen tjekker
+const SIL_END = 0.8; // sekunders pause, før appen tjekker
 function onBlock(d) {
   if (wbwOn) return; // ord-oplæsningen må ikke høres som recitation
   let e = 0; for (let k = 0; k < d.length; k++) e += d[k] * d[k];
@@ -485,7 +504,7 @@ function onBlock(d) {
 let lastLive = 0, lastTail = 0;
 function liveCheck() {
   const now = Date.now();
-  if (busy || pendingN || now - lastLive < 1000) return;
+  if (busy || pendingN || now - lastLive < 600) return;
   const n = seg.reduce((s, b) => s + b.length, 0);
   if (n / AC.sampleRate < 1.2) return;
   lastLive = now;

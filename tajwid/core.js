@@ -30,13 +30,34 @@ function initMel() {
   if (MELF) return;
   MELF = melFilters();
   const nb = NFFT / 2 + 1;
-  COS = new Float32Array(nb * NFFT); SIN = new Float32Array(nb * NFFT);
-  for (let k = 0; k < nb; k++) for (let n = 0; n < NFFT; n++) {
-    const a = 2 * Math.PI * ((k * n) % NFFT) / NFFT;
-    COS[k * NFFT + n] = Math.cos(a); SIN[k * NFFT + n] = Math.sin(a);
-  }
   WIN = new Float32Array(NFFT);
   for (let n = 0; n < NFFT; n++) WIN[n] = 0.5 - 0.5 * Math.cos(2 * Math.PI * n / NFFT);
+}
+// hurtig 400-punkts FFT (blandet radix 2·2·2·2·5·5) i stedet for en direkte DFT: ca. 20 gange hurtigere
+let FW = null;
+function fftRec(re, im, off, stride, n, oRe, oIm, oOff, tw) {
+  if (n === 1) { oRe[oOff] = re[off]; oIm[oOff] = im[off]; return; }
+  const p = n % 2 === 0 ? 2 : 5, m = n / p;
+  for (let r = 0; r < p; r++) fftRec(re, im, off + r * stride, stride * p, m, oRe, oIm, oOff + r * m, tw);
+  const tRe = new Float64Array(p), tIm = new Float64Array(p), step = NFFT / n;
+  for (let k = 0; k < m; k++) {
+    for (let r = 0; r < p; r++) { tRe[r] = oRe[oOff + r * m + k]; tIm[r] = oIm[oOff + r * m + k]; }
+    for (let q = 0; q < p; q++) {
+      const kk = k + q * m; let sr = 0, si = 0;
+      for (let r = 0; r < p; r++) {
+        const idx = ((r * kk) % n) * step, c = tw[0][idx], s_ = tw[1][idx];
+        sr += tRe[r] * c + tIm[r] * s_; si += tIm[r] * c - tRe[r] * s_;
+      }
+      oRe[oOff + kk] = sr; oIm[oOff + kk] = si;
+    }
+  }
+}
+const fRe = new Float64Array(NFFT), fIm = new Float64Array(NFFT), gRe = new Float64Array(NFFT), gIm = new Float64Array(NFFT);
+function fftPow(fr, mag) {
+  if (!FW) { FW = [new Float64Array(NFFT), new Float64Array(NFFT)]; for (let i = 0; i < NFFT; i++) { FW[0][i] = Math.cos(2 * Math.PI * i / NFFT); FW[1][i] = Math.sin(2 * Math.PI * i / NFFT); } }
+  for (let i = 0; i < NFFT; i++) { fRe[i] = fr[i]; fIm[i] = 0; }
+  fftRec(fRe, fIm, 0, 1, NFFT, gRe, gIm, 0, FW);
+  for (let k = 0; k < mag.length; k++) mag[k] = gRe[k] * gRe[k] + gIm[k] * gIm[k];
 }
 // audio: Float32Array 16 kHz. Giver {data: Float32Array [80 * T], T}
 function logMel(audio) {
@@ -52,11 +73,7 @@ function logMel(audio) {
   for (let t = 0; t < T; t++) {
     const o = t * HOP;
     for (let n = 0; n < NFFT; n++) fr[n] = x[o + n] * WIN[n];
-    for (let k = 0; k < nb; k++) {
-      let re = 0, im = 0; const base = k * NFFT;
-      for (let n = 0; n < NFFT; n++) { re += fr[n] * COS[base + n]; im -= fr[n] * SIN[base + n]; }
-      mag[k] = re * re + im * im;
-    }
+    fftPow(fr, mag);
     for (let m = 0; m < NMEL; m++) {
       let s = 0; const base = m * nb;
       for (let k = 0; k < nb; k++) s += MELF[base + k] * mag[k];
