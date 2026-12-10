@@ -161,7 +161,7 @@ body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-beh
 <h2>Bemærkninger</h2>
 <ul class="notes" id="notes"><li>Recitér det markerede vers for at få bemærkninger.</li></ul>
 <details id="phD" hidden><summary>Hvad modellen hørte (fonetisk)</summary><p>Hørt:</p><div class="ph" id="phH"></div><p>Forventet:</p><div class="ph" id="phE"></div></details>
-<div class="stats bottom"><span><b id="sOk">0</b> fine</span><span id="sKhW"><b id="sKh">0</b> tajwed</span><span><b id="sJa">0</b> fejl</span><span><b id="sDone">0</b> vers tjekket</span></div>
+
 
 <dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
 <div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
@@ -270,7 +270,6 @@ function render() {
   $('prev').disabled = cur <= 1; $('next').disabled = cur >= CUM[114];
   let ok = 0, kh = 0, ja = 0, n = 0;
   for (const id in RES) { n++; RES[id].out.forEach(x => { if (x.notes.some(z => z.severity === 'jali')) ja++; else if (x.notes.length) kh++; else ok++; }); }
-  $('sOk').textContent = ok; $('sKh').textContent = kh; $('sJa').textContent = ja; $('sDone').textContent = n;
   showNotes();
 }
 async function go(id, auto) {
@@ -423,7 +422,12 @@ async function analyse(audio, id, complete, live) {
     // ord der én gang er læst rigtigt, forbliver grønne; kun de fejlede ord bedømmes igen
     const prev = RES[id], passed = new Set(prev ? prev.passed : []);
     const okNow = {}; out.forEach(x => { if (!x.pending) okNow[x.index] = (okNow[x.index] ?? true) && x.ok; });
-    if (live) out = out.map(x => x.index >= lastHeard && !passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [], pending: true }) : x);
+    // læser man videre ind i næste vers uden pause, er der hørt mere efter versets sidste lyd: så er sidste ord sagt færdigt
+    const H = [...heard], ops = Tajwid.opcodes(ref.phonemes, H), lo = ops[ops.length - 1];
+    const extra = lo && lo[0] === 'insert' && lo[1] === ref.phonemes.length ? lo[4] - lo[3] : 0;
+    const beyond = live && lastHeard >= total - 1 && extra >= 5;
+    lastTail = beyond ? Math.max(0, times[times.length - 1] - times[lo[3]]) + 0.35 : 0;
+    if (live) out = out.map(x => x.index >= lastHeard && !beyond && !passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [], pending: true }) : x);
     out = out.map(x => passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x);
     for (const k in okNow) if (okNow[k]) passed.add(+k);
     if (!reachedEnd && prev) { const seen = new Set(out.map(x => x.index)); prev.out.forEach(x => { if (!seen.has(x.index)) out.push(passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x); }); }
@@ -467,7 +471,7 @@ function onBlock(d) {
   }
 }
 // løbende tjek mens man læser (cirka hvert sekund), kun når appen ikke er i gang med noget andet
-let lastLive = 0;
+let lastLive = 0, lastTail = 0;
 function liveCheck() {
   const now = Date.now();
   if (busy || pendingN || now - lastLive < 1000) return;
@@ -476,7 +480,21 @@ function liveCheck() {
   lastLive = now;
   const id = cur, segs = (attemptId === id ? attempt : []).concat([seg.slice()]), sr = AC.sampleRate;
   pendingN++;
-  queue = queue.then(async () => { try { if (id === cur && listening) await analyse(await joinTo16k(segs, sr), id, false, true); } finally { pendingN--; } });
+  const nSnap = seg.length;
+  queue = queue.then(async () => {
+    try {
+      if (!(id === cur && listening)) return;
+      const res = await analyse(await joinTo16k(segs, sr), id, false, true);
+      if (res === 'done' && id === cur && lastTail > 0) {
+        // verset er rigtigt, og man er allerede i gang med det næste: behold kun det sidste stykke lyd til næste vers
+        const keep = Math.ceil(lastTail * sr / 2048) + (seg.length - nSnap);
+        seg = seg.slice(Math.max(0, seg.length - keep));
+        attempt = []; attemptId = cur + 1; lastLive = Date.now();
+        report('done', id);
+        if (cur < CUM[114]) go(cur + 1, true);
+      }
+    } finally { pendingN--; }
+  });
 }
 function endSegment(blocks) {
   const n = blocks.reduce((s, b) => s + b.length, 0);
@@ -574,7 +592,7 @@ $('reset').onclick = () => { attempt = []; for (const k in RES) delete RES[k]; t
 $('infoB').onclick = () => $('info').showModal();
 function setMode(m, quiet) {
   mode = m; $('mHifz').setAttribute('aria-pressed', m === 'hifz'); $('mTaj').setAttribute('aria-pressed', m === 'tajwed');
-  $('sKhW').hidden = m === 'hifz'; document.title = m === 'hifz' ? 'Hifz' : 'Tajwed';
+ document.title = m === 'hifz' ? 'Hifz' : 'Tajwed';
   history.replaceState(null, '', '?m=' + m);
   if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; attempt = []; save(); render(); st(''); }
 }
