@@ -256,7 +256,7 @@ function render() {
     if (w.su >= 0 && i > 0) html += `<div class="sh">${esc(Q[w.su][0])}</div>`;
     let c = 'w';
     const r = byW[w.id] && byW[w.id][w.k];
-    if (mode === 'hifz' && w.id === cur) c += w.k < pre ? ' ok' : w.k === pre && r && (r.ja || r.n) ? ' ja hd' : ' hd';
+    if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja hd' : ' ok') : ' hd';
     else if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
     else if (w.id >= cur) c += ' hd';
     if (w.id === cur) c += ' ca';
@@ -315,13 +315,19 @@ function hifzErr(n, atStop) {
   if (atStop && chs.every(c => SOFT.has(c))) return false;
   return true;
 }
+async function jumpBack(id, heard) {
+  const H = [...heard], score = async c => { const a = await refOf(c), P = [...a.g['0,' + a.w.length][0]]; return Tajwid.distance(H, P.slice(0, H.length)) / H.length; };
+  const dCur = await score(id); let best = 0, bd = 1;
+  for (const c of [id - 1, id - 2]) if (c >= 1) { const d = await score(c); if (d < bd) { bd = d; best = c; } }
+  return best && bd < 0.3 && bd < dCur - 0.25 ? best : 0;
+}
 function hifzPrefix() { const R = RES[cur], P = new Set(R ? R.passed : []); let k = 0; while (P.has(k)) k++; return k; }
 function showNotes() {
   const R = RES[cur];
   if (R && mode === 'hifz') {
-    const pre = hifzPrefix(), x = R.out.find(x => x.index === pre && x.notes.length);
+    const bad = R.out.filter(x => x.notes.length);
     $('phD').hidden = true;
-    $('notes').innerHTML = x ? x.notes.map(n => `<li>Ord ${pre + 1} er ikke rigtigt${hide ? '' : `: <span class="ar">${esc(D(x.word))}</span>`}<span class="m">${esc(n.msg.da)}</span></li>`).join('') : `<li>${pre} ord læst rigtigt indtil nu.</li>`;
+    $('notes').innerHTML = bad.length ? bad.map(x => x.notes.map(n => `<li data-k="${x.index}">Ord ${x.index + 1} er ikke rigtigt${hide ? '' : `: <span class="ar">${esc(D(x.word))}</span>`}<span class="m">${esc(n.msg.da)}</span></li>`).join('')).join('') : '<li>Ingen fejl i dette vers indtil nu.</li>';
     return;
   }
   if (!R) { $('notes').innerHTML = '<li>Recitér det markerede vers for at få bemærkninger.</li>'; $('phD').hidden = true; return; }
@@ -410,6 +416,9 @@ async function analyse(audio, id, complete, live) {
       endT = h.times[h.times.length - 1] + off / 16000;
     }
     times.push(endT);
+    // læser man et tidligere vers igen, hopper appen tilbage til det
+    let jumped = false;
+    if (listening && [...heard].length >= 10) { const j = await jumpBack(id, heard); if (j) { delete RES[id]; id = j; attemptId = j; jumped = true; } }
     const aya = await refOf(id), total = aya.w.length;
     const ref = Tajwid.recited(aya, heard);
     let out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
@@ -434,7 +443,9 @@ async function analyse(audio, id, complete, live) {
     RES[id] = { out, heard, ref, passed: [...passed] };
     if (id === cur) { sel = -1; render(); }
     const left = total - [...passed].filter(k => k < total).length;
+    if (jumped) go(id, true);
     if (!left) return 'done';
+    if (beyond) return 'next'; // videre til næste vers, fejlene står med rødt
     if (reachedEnd && out.some(x => x.notes.some(n => n.severity === 'jali'))) beep();
     return reachedEnd ? 'errors' : 'partial';
   } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); return 'error'; }
@@ -443,7 +454,7 @@ async function analyse(audio, id, complete, live) {
 function report(res, id) {
   const R = RES[id], total = R ? R.out.length : 0;
   if (res === 'done') st(listening ? 'Flot! Verset er rigtigt. Fortsæt med næste vers.' : 'Flot! Hele verset er rigtigt.');
-  else if (res === 'errors') { const n = R.out.filter(x => !x.ok).length; st(`${n} ord er ikke rigtige endnu. Recitér verset igen${listening ? '' : ' (tryk Start)'}.`); }
+  else if (res === 'errors') { const n = R.out.filter(x => !x.ok).length; st(`${n} ${n === 1 ? 'fejl' : 'fejl'} i vers ${id - CUM[suOf(id)]} (markeret med rødt). ${listening ? 'Fortsæt, eller læs verset igen for at rette.' : ''}`); }
 }
 
 // ---------- lytning: tryk Start én gang; appen hører selv pauserne og tjekker verset ----------
@@ -485,12 +496,12 @@ function liveCheck() {
     try {
       if (!(id === cur && listening)) return;
       const res = await analyse(await joinTo16k(segs, sr), id, false, true);
-      if (res === 'done' && id === cur && lastTail > 0) {
+      if ((res === 'done' || res === 'next') && id === cur && lastTail > 0) {
         // verset er rigtigt, og man er allerede i gang med det næste: behold kun det sidste stykke lyd til næste vers
         const keep = Math.ceil(lastTail * sr / 2048) + (seg.length - nSnap);
         seg = seg.slice(Math.max(0, seg.length - keep));
         attempt = []; attemptId = cur + 1; lastLive = Date.now();
-        report('done', id);
+        report(res === 'next' ? 'errors' : 'done', id);
         if (cur < CUM[114]) go(cur + 1, true);
       }
     } finally { pendingN--; }
@@ -508,7 +519,7 @@ function endSegment(blocks) {
     const res = await analyse(await joinTo16k(snap, sr), id, false);
     pendingN--;
     if (res === 'done' || res === 'errors') { if (attemptId === id) attempt = []; }
-    if (res === 'done' && id === cur) { report(res, id); if (cur < CUM[114]) go(cur + 1, true); }
+    if ((res === 'done' || res === 'errors') && id === cur) { report(res, id); if (cur < CUM[114]) go(cur + 1, true); }
     else report(res, id);
   });
 }
