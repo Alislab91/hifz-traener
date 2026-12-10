@@ -103,7 +103,9 @@ dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:
 .w.ja{color:var(--bad);background:var(--badbg)}
 .w.kh *,.w.ja *{color:inherit!important}
 .tj .w.ok{color:var(--ink);background:var(--okbg)}
-.w.ca{background:#eef5f4}
+.vs.ca{background:#e9f2f1;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:.18em 0;border-radius:4px}
+.w.nx{background:#c9e2dd;box-shadow:0 0 0 2px #c9e2dd}
+.hide .w.hd.nx{background:#c9e2dd repeating-linear-gradient(90deg,var(--acc) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat}
 .w.sel{box-shadow:0 0 0 2px var(--acc)}
 .hide .w.hd{color:transparent!important;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat}
 .hide .w.hd *{color:transparent!important}
@@ -180,6 +182,7 @@ body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-beh
 
 <script src="ort/ort.wasm.min.js"></script>
 <script src="core.js"></script>
+<script src="track.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -190,7 +193,7 @@ const JUZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,
 const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
 const isText = t => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
 let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
-let sess = null, modelP = null, busy = false, rec = false, sel = -1;
+let sess = null, modelP = null, rec = false, sel = -1;
 const RES = {}; // vers-id -> {out, heard, ref}
 const tempo = [];
 let mode = new URLSearchParams(location.search).get('m') === 'tajwed' ? 'tajwed' : 'hifz'; // hifz: kun tydelige fejl (ord, bogstaver, vokaler)
@@ -252,8 +255,11 @@ function render() {
   let html = '';
   // hifz: kun ord læst rigtigt i rækkefølge kommer frem; kun det ord, man er nået til, kan blive rødt (uden at vise det)
   const pre = hifzPrefix();
+  const nx = nextWord();
+  let open = 0;
   words.forEach((w, i) => {
-    if (w.su >= 0 && i > 0) html += `<div class="sh">${esc(Q[w.su][0])}</div>`;
+    if (w.su >= 0 && i > 0) { if (open) { html += '</span>'; open = 0; } html += `<div class="sh">${esc(Q[w.su][0])}</div>`; }
+    if (open !== w.id) { if (open) html += '</span> '; html += `<span class="vs${w.id === cur ? ' ca' : ''}">`; open = w.id; }
     let c = 'w';
     const r = byW[w.id] && byW[w.id][w.k];
     if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja hd' : ' ok') : ' hd';
@@ -261,8 +267,10 @@ function render() {
     else if (w.id >= cur) c += ' hd';
     if (w.id === cur) c += ' ca';
     if (w.id === cur && w.k === sel) c += ' sel';
-    html += `<span class="${c}" data-i="${i}">${wh(w)}</span>${w.a ? `<span class="ay${w.id === cur ? ' ca' : ''}">${w.a.toLocaleString('ar-EG')}</span>` : ''} `;
+    if (w.id === cur && w.k === nx) c += ' nx';
+    html += `<span class="${c}" data-i="${i}">${wh(w)}</span>${w.a ? ` <span class="ay${w.id === cur ? ' ca' : ''}">${w.a.toLocaleString('ar-EG')}</span>` : ' '}`;
   });
+  if (open) html += '</span>';
   $('text').innerHTML = html;
   $('text').classList.toggle('hide', hide); $('text').classList.toggle('tj', tj);
   const su = suOf(cur);
@@ -273,9 +281,9 @@ function render() {
   showNotes();
 }
 async function go(id, auto) {
-  if (!auto && !listening && busy) return;
   id = Math.max(1, Math.min(CUM[114], id));
   cur = id; sel = -1; save();
+  if (trk && trk.cur !== id) trk.setVerse(id); // valgt i menuen eller med pilene
   const su = suOf(id), p = pageOf(id);
   if ($('sura').value !== String(su) || $('from').options.length !== Q[su][2].length) {
     $('sura').value = String(su);
@@ -304,62 +312,6 @@ $('text').onclick = e => {
   sel = w.k; render();
   const li = document.querySelector(`.notes li[data-k="${sel}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
-// hifz tæller kun ord-fejl: forkert bogstav eller vokal, et manglende ord. Ikke madd-længde, shadda osv.,
-// og ikke hvordan sidste ord udtales ved et stop (waqf: ة→ه, tanwin→alif, vokalen falder væk).
-const SOFT = new Set(['ا', 'ه', 'ۥ', 'ۦ', 'ء', 'َ', 'ُ', 'ِ', 'ت', 'ن']);
-function hifzErr(n, atStop) {
-  if (n.rule === 'word' || n.rule === 'vowel') return !(n.rule === 'vowel' && atStop);
-  if (!['letter', 'dropped', 'added'].includes(n.rule)) return false;
-  const chs = [...String(n.expected || '') + String(n.heard || '')];
-  if (chs.every(c => ['ا', 'ۥ', 'ۦ', 'َ', 'ُ', 'ِ'].includes(c))) return false; // kun vokal-længde
-  if (atStop && chs.every(c => SOFT.has(c))) return false;
-  return true;
-}
-// Justering hvor læseren må hoppe tilbage til et tidligere ord (koster JUMP). Giver: r = hvor i det hørte det sidste
-// forsøg begynder, s = ordet det begynder ved, j = hvor langt i verset man er nået.
-function alignJump(P, H, starts, JUMP = 3) {
-  const n = P.length, m = H.length, W = n + 1;
-  const D = new Int32Array((m + 1) * W), B = new Int8Array((m + 1) * W), JS = new Int32Array((m + 1) * W);
-  for (let j = 0; j <= n; j++) { D[j] = j; B[j] = 2; }
-  const isStart = new Uint8Array(n + 1); starts.forEach(x => { if (x <= n) isStart[x] = 1; });
-  for (let i = 1; i <= m; i++) {
-    const o = i * W, p = o - W; D[o] = i; B[o] = 1;
-    for (let j = 1; j <= n; j++) {
-      let v = D[p + j - 1] + (H[i - 1] === P[j - 1] ? 0 : 1), b = 0;
-      if (D[p + j] + 1 < v) { v = D[p + j] + 1; b = 1; }
-      if (D[o + j - 1] + 1 < v) { v = D[o + j - 1] + 1; b = 2; }
-      D[o + j] = v; B[o + j] = b;
-    }
-    // hop tilbage til et ords begyndelse
-    let best = Infinity, bj = -1;
-    for (let j = n; j >= 0; j--) {
-      if (isStart[j] && bj > j && best + JUMP < D[o + j]) { D[o + j] = best + JUMP; B[o + j] = 3; JS[o + j] = bj; }
-      if (D[o + j] < best) { best = D[o + j]; bj = j; }
-    }
-    for (let j = 1; j <= n; j++) if (D[o + j - 1] + 1 < D[o + j]) { D[o + j] = D[o + j - 1] + 1; B[o + j] = 2; }
-  }
-  let j = 0; for (let k = 1; k <= n; k++) if (D[m * W + k] < D[m * W + j]) j = k;
-  const end = j; let i = m, r = 0, sw = 0, found = false;
-  while (i > 0 || j > 0) {
-    const b = B[i * W + j];
-    if (b === 3) { if (!found) { found = true; r = i; sw = starts.indexOf(j); } j = JS[i * W + j]; continue; }
-    if (b === 0) { i--; j--; } else if (b === 1) i--; else j--;
-  }
-  return { r, s: Math.max(0, sw), j: end };
-}
-function prefixEnd(P, H) { // den længde af versets begyndelse, der passer bedst til det hørte
-  const n = P.length, m = H.length; let prev = new Int32Array(n + 1), cur = new Int32Array(n + 1);
-  for (let j = 0; j <= n; j++) prev[j] = j;
-  for (let i = 1; i <= m; i++) { cur[0] = i; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (H[i - 1] === P[j - 1] ? 0 : 1)); [prev, cur] = [cur, prev]; }
-  let bj = 0; for (let j = 1; j <= n; j++) if (prev[j] < prev[bj]) bj = j;
-  return bj;
-}
-async function jumpBack(id, heard) {
-  const H = [...heard], score = async c => { const a = await refOf(c), P = [...a.g['0,' + a.w.length][0]]; return Tajwid.distance(H, P.slice(0, H.length)) / H.length; };
-  const dCur = await score(id); let best = 0, bd = 1;
-  for (const c of [id - 1, id - 2]) if (c >= 1) { const d = await score(c); if (d < bd) { bd = d; best = c; } }
-  return best && bd < 0.3 && bd < dCur - 0.25 ? best : 0;
-}
 function hifzPrefix() { const R = RES[cur], P = new Set(R ? R.passed : []); let k = 0; while (P.has(k)) k++; return k; }
 function showNotes() {
   const R = RES[cur];
@@ -413,25 +365,37 @@ async function toMono16k(buf) {
   const src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start();
   return (await oc.startRendering()).getChannelData(0);
 }
-function trim(a) {
-  const W = 320; let peak = 0; for (let i = 0; i < a.length; i++) peak = Math.max(peak, Math.abs(a[i]));
-  if (peak < 1e-4) return a.subarray(0, 0);
-  if (peak < 0.5) { a = a.slice(); const g = 0.5 / peak; for (let i = 0; i < a.length; i++) a[i] *= g; peak = 0.5; }
-  const thr = peak * 0.06;
-  const loud = i => { let m = 0; for (let k = i; k < Math.min(a.length, i + W); k++) m = Math.max(m, Math.abs(a[k])); return m > thr; };
-  let s = 0; while (s < a.length && !loud(s)) s += W;
-  let e = a.length; while (e > s && !loud(Math.max(0, e - W))) e -= W;
-  s = Math.max(0, s - 3200); e = Math.min(a.length, e + 3200);
-  return a.subarray(s, e);
+// ---------- sporing: hvor er læseren, og hvilke ord er læst rigtigt (track.js) ----------
+let trk = null;
+function newTracker() { trk = new Track.Tracker({ refOf, hear: a => Tajwid.hear(a, runModel), maxId: CUM[114], mode, id: cur, tempo }); }
+function nextWord() { return trk && trk.cur === cur ? trk.next : 0; }
+function syncRes() { for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
+function errorsIn(id) { const R = RES[id]; return R ? R.out.filter(x => !x.ok).length : 0; }
+function report(id, done) {
+  const n = errorsIn(id), v = id - CUM[suOf(id)];
+  if (!n) st(`Vers ${v} er rigtigt.${listening ? ' Fortsæt.' : ''}`);
+  else st(`${n} fejl i vers ${v} (markeret med rødt).${listening ? ' Fortsæt, eller læs verset igen for at rette.' : ''}`);
+  if (n && done) beep();
 }
-function chunks(a) {
-  const MAX = 28 * 16000, out = []; let s = 0;
-  while (a.length - s > MAX) {
-    let best = s + MAX, bv = Infinity;
-    for (let c = s + Math.floor(MAX * 0.5); c < s + MAX - 4000; c += 800) { let v = 0; for (let k = c; k < c + 4000; k++) v += a[k] * a[k]; if (v < bv) { bv = v; best = c + 2000; } }
-    out.push([s, a.subarray(s, best)]); s = best;
+async function handle(evs) {
+  syncRes();
+  let moved = false;
+  for (const e of evs) {
+    if (e.type === 'advance') { report(e.from, true); moved = true; }
+    if (e.type === 'back') moved = true;
   }
-  out.push([s, a.subarray(s)]); return out;
+  if (moved && trk.cur !== cur) await go(trk.cur, true); else render();
+}
+let busy = false, want = 0, lastStep = 0;
+function schedule(final) { want = Math.max(want, final ? 2 : 1); if (!busy) pump(); }
+async function pump() {
+  busy = true;
+  try {
+    while (want) {
+      const f = want === 2; want = 0; lastStep = trk.now();
+      try { await loadModel(); await handle(await trk.step(f)); } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); }
+    }
+  } finally { busy = false; }
 }
 let AC = null;
 function beep() {
@@ -439,183 +403,22 @@ function beep() {
   try { const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(440, t); o.frequency.setValueAtTime(330, t + 0.12);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + 0.3); } catch (e) {}
 }
-// complete=false: læseren er måske ikke færdig med verset endnu (pause midt i). Ord efter det sidst hørte vises ikke som fejl.
-async function analyse(audio, id, complete, live) {
-  busy = true;
-  try {
-    await loadModel();
-    if (!listening && !live) st('Tjekker…');
-    await new Promise(r => setTimeout(r, 20));
-    audio = trim(audio);
-    if (audio.length < 16000 * 0.4) { if (!listening) st('Jeg hørte næsten ingenting. Prøv igen og tal lidt højere.'); return 'empty'; }
-    let heard = '', probs = [], times = [], endT = 0;
-    for (const [off, part] of chunks(audio)) {
-      const h = await Tajwid.hear(part, runModel);
-      heard += h.heard; probs.push(...h.probs); times.push(...h.times.slice(0, -1).map(t => t + off / 16000));
-      endT = h.times[h.times.length - 1] + off / 16000;
-    }
-    times.push(endT);
-    // læser man et tidligere vers igen, hopper appen tilbage til det
-    let jumped = false;
-    if (listening && [...heard].length >= 10) { const j = await jumpBack(id, heard); if (j) { delete RES[id]; id = j; attemptId = j; jumped = true; } }
-    const aya = await refOf(id), total = aya.w.length;
-    // læser man videre ind i næste vers uden pause: find hvor verset slutter i det hørte, bedøm kun dét, og gå videre
-    let intoNext = false; lastTail = 0;
-    if (!complete && id < CUM[114]) {
-      const PP = [...aya.g['0,' + total][0]], nx = await refOf(id + 1), NP = [...nx.g['0,' + nx.w.length][0]].slice(0, 40);
-      const Hc = [...heard], j = prefixEnd(PP.concat(NP), Hc);
-      if (j >= PP.length + 5) {
-        let hb = Hc.length;
-        for (const [t, i1, i2, j1, j2] of Tajwid.opcodes(PP.concat(NP.slice(0, j - PP.length)), Hc))
-          if (i1 <= PP.length && PP.length <= i2) { hb = i2 > i1 ? j1 + Math.round((PP.length - i1) * (j2 - j1) / (i2 - i1)) : j1; break; }
-        lastTail = Math.max(0, endT - (times[hb] ?? endT)) + 0.3;
-        heard = Hc.slice(0, hb).join(''); probs = probs.slice(0, hb); times = times.slice(0, hb).concat([times[hb] ?? endT]);
-        complete = true; intoNext = true;
-      }
-    }
-    // hvor langt er man nået? Sammenlign det hørte med begyndelsen af verset (ikke hele verset),
-    // så ord man ikke er nået til endnu, ikke bliver bedømt
-    // Hvor er man i verset? Det hørte sammenlignes med verset, hvor man må hoppe tilbage (starte forfra eller gå
-    // nogle ord tilbage). Kun det sidste forsøg bedømmes, og kun ordene op til hvor man er nået.
-    let ref, cutAt = -1;
-    {
-      const full = Tajwid.decodeSeg(aya.g['0,' + total], aya.w, 0, total), Hc = [...heard];
-      const { r, s: sw, j } = alignJump(full.phonemes, Hc, full.spans.map(x => x[0]));
-      let e = full.spans.findIndex(([a, z]) => j <= z); if (e < 0) e = total - 1;
-      if (r > 0) { heard = Hc.slice(r).join(''); probs = probs.slice(r); times = times.slice(r); }
-      if ((r > 0 || sw > 0 || (!complete && e < total - 1)) && e >= sw) {
-        const a0 = full.spans[sw][0], cut = e === total - 1 ? full.phonemes.length : full.spans[e][1];
-        if (e === total - 1 && aya.g[sw + ',' + total]) ref = Tajwid.join([[Tajwid.decodeSeg(aya.g[sw + ',' + total], aya.w, sw, total), sw]]);
-        else ref = Tajwid.join([[{ words: full.words.slice(sw, e + 1), phonemes: full.phonemes.slice(a0, cut), spans: full.spans.slice(sw, e + 1).map(([a, z]) => [a - a0, z - a0]),
-          units: full.units.filter(u => u.s >= a0 && u.e <= cut && u.word >= sw && u.word <= e).map(u => Object.assign({}, u, { s: u.s - a0, e: u.e - a0, word: u.word - sw })) }, sw]]);
-        cutAt = e;
-      }
-    }
-    if (!ref) ref = Tajwid.recited(aya, heard);
-    let out = Tajwid.listen(ref, heard, probs, times, { tempo, minProb: 0.3, minProbJali: 0.7 });
-    if (mode === 'hifz') out = out.map(x => { const notes = x.notes.filter(n => hifzErr(n, x.stop || x.index === total - 1 || x.index === cutAt)); return Object.assign({}, x, { notes, ok: !notes.length, madd: [] }); });
-    const missing = x => x.notes.some(n => n.rule === 'word');
-    let lastHeard = -1; out.forEach(x => { if (!missing(x)) lastHeard = Math.max(lastHeard, x.index); });
-    const reachedEnd = !live && (complete || lastHeard >= total - 1);
-    if (!reachedEnd) out = out.filter(x => !(missing(x) && x.index > lastHeard)); // ikke nået dertil endnu
-    // mens man læser: det sidst hørte ord er måske ikke sagt færdigt endnu, så det bedømmes først senere
-    // ord der én gang er læst rigtigt, forbliver grønne; kun de fejlede ord bedømmes igen
-    const prev = RES[id], passed = new Set(prev ? prev.passed : []);
-    const okNow = {}; out.forEach(x => { if (!x.pending) okNow[x.index] = (okNow[x.index] ?? true) && x.ok; });
-    // læser man videre ind i næste vers uden pause, er der hørt mere efter versets sidste lyd: så er sidste ord sagt færdigt
-    const H = [...heard], ops = Tajwid.opcodes(ref.phonemes, H), lo = ops[ops.length - 1];
-    const extra = lo && lo[0] === 'insert' && lo[1] === ref.phonemes.length ? lo[4] - lo[3] : 0;
-    const beyond = live && lastHeard >= total - 1 && extra >= 4;
-    if (beyond) lastTail = Math.max(0, times[times.length - 1] - times[lo[3]]) + 0.35;
-    if (live) out = out.map(x => x.index >= lastHeard && !beyond && !passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [], pending: true }) : x);
-    out = out.map(x => passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x);
-    for (const k in okNow) if (okNow[k]) passed.add(+k);
-    if (!reachedEnd && prev) { const seen = new Set(out.map(x => x.index)); prev.out.forEach(x => { if (!seen.has(x.index)) out.push(passed.has(x.index) ? Object.assign({}, x, { ok: true, notes: [] }) : x); }); }
-    RES[id] = { out, heard, ref, passed: [...passed] };
-    if (id === cur) { sel = -1; render(); }
-    const left = total - [...passed].filter(k => k < total).length;
-    if (jumped) go(id, true);
-    if (!left) return 'done';
-    if (beyond || intoNext) return 'next'; // videre til næste vers, fejlene står med rødt
-    if (reachedEnd && out.some(x => x.notes.some(n => n.severity === 'jali'))) beep();
-    return reachedEnd ? 'errors' : 'partial';
-  } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); return 'error'; }
-  finally { busy = false; }
-}
-function report(res, id) {
-  const R = RES[id], total = R ? R.out.length : 0;
-  if (res === 'done') st(listening ? 'Flot! Verset er rigtigt. Fortsæt med næste vers.' : 'Flot! Hele verset er rigtigt.');
-  else if (res === 'errors') { const n = R.out.filter(x => !x.ok).length; st(`${n} ${n === 1 ? 'fejl' : 'fejl'} i vers ${id - CUM[suOf(id)]} (markeret med rødt). ${listening ? 'Fortsæt, eller læs verset igen for at rette.' : ''}`); }
-}
 
-// ---------- lytning: tryk Start én gang; appen hører selv pauserne og tjekker verset ----------
+// ---------- lytning: tryk Start én gang; appen følger med, mens man læser ----------
 const WORKLET = `class Tap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}
 process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b.slice());this.n=0}}}return true}}
 registerProcessor('tap',Tap)`;
-let stream = null, node = null, srcN = null, listening = false, lvl = 0, timer = null;
-let seg = [], segOn = false, quiet = 0, loudRun = 0, floor = 0.003, pre = [], attempt = [], attemptId = 0, queue = Promise.resolve(), pendingN = 0, heardAny = 0;
-const SIL_END = 0.8; // sekunders pause, før appen tjekker
+let stream = null, node = null, srcN = null, listening = false, lvl = 0, timer = null, rs = null, vad = null, heardAny = 0;
 function onBlock(d) {
-  if (wbwOn) return; // ord-oplæsningen må ikke høres som recitation
+  if (wbwOn || !listening) return; // ord-oplæsningen må ikke høres som recitation
   let e = 0; for (let k = 0; k < d.length; k++) e += d[k] * d[k];
-  const rms = Math.sqrt(e / d.length), dt = d.length / AC.sampleRate;
-  lvl = rms;
-  const thr = Math.max(floor * 3, 0.002);
-  if (!segOn) {
-    pre.push(d); if (pre.length > Math.ceil(0.35 / dt)) pre.shift();
-    if (rms > thr) { if (++loudRun >= 2) { segOn = true; seg = pre.slice(); pre = []; quiet = 0; heardAny = Date.now(); } }
-    else { loudRun = 0; floor = floor * 0.98 + rms * 0.02; }
-  } else {
-    seg.push(d);
-    if (rms < thr * 0.8) quiet += dt; else { quiet = 0; heardAny = Date.now(); }
-    if (quiet >= SIL_END) { segOn = false; loudRun = 0; const s = seg; seg = []; endSegment(s); }
-    else liveCheck();
-  }
-}
-// løbende tjek mens man læser (cirka hvert sekund), kun når appen ikke er i gang med noget andet
-let lastLive = 0, lastTail = 0;
-function liveCheck() {
-  const now = Date.now();
-  if (busy || pendingN || now - lastLive < 600) return;
-  const n = seg.reduce((s, b) => s + b.length, 0);
-  if (n / AC.sampleRate < 1.2) return;
-  lastLive = now;
-  const id = cur, segs = (attemptId === id ? attempt : []).concat([seg.slice()]), sr = AC.sampleRate;
-  pendingN++;
-  const nSnap = seg.length;
-  queue = queue.then(async () => {
-    try {
-      if (!(id === cur && listening)) return;
-      const res = await analyse(await joinTo16k(segs, sr), id, false, true);
-      if ((res === 'done' || res === 'next') && id === cur && lastTail > 0) {
-        // verset er rigtigt, og man er allerede i gang med det næste: behold kun det sidste stykke lyd til næste vers
-        const keep = Math.ceil(lastTail * sr / 2048) + (seg.length - nSnap);
-        seg = seg.slice(Math.max(0, seg.length - keep));
-        attempt = []; attemptId = cur + 1; lastLive = Date.now();
-        report(res === 'next' ? 'errors' : 'done', id);
-        if (cur < CUM[114]) go(cur + 1, true);
-      }
-    } finally { pendingN--; }
-  });
-}
-function endSegment(blocks) {
-  const n = blocks.reduce((s, b) => s + b.length, 0);
-  if (n / AC.sampleRate < 0.5) return;
-  const id = cur;
-  if (attemptId !== id) { attempt = []; attemptId = id; }
-  attempt.push(blocks);
-  const snap = attempt.slice(), sr = AC.sampleRate;
-  pendingN++;
-  queue = queue.then(async () => {
-    const res = await analyse(await joinTo16k(snap, sr), id, false);
-    pendingN--;
-    const tail = lastTail;
-    if (res === 'done' || res === 'errors' || res === 'next') { if (attemptId === id) attempt = []; }
-    if ((res === 'done' || res === 'errors' || res === 'next') && id === cur) {
-      report(res === 'next' ? 'errors' : res, id);
-      if (cur < CUM[114]) {
-        await go(cur + 1, true);
-        if (tail > 0.6) { // det man allerede har læst af næste vers, tjekkes med det samme
-          const t = tailOf(snap, tail, sr); attempt = [t]; attemptId = cur; const nid = cur;
-          pendingN++; const r2 = await analyse(await joinTo16k([t], sr), nid, false); pendingN--;
-          if (r2 === 'done' || r2 === 'errors') { attempt = []; report(r2, nid); if (nid === cur && cur < CUM[114]) go(cur + 1, true); }
-        }
-      }
-    } else report(res, id);
-  });
-}
-function tailOf(segs, sec, sr) { // de sidste sec sekunder af lyden, som blokke
-  const all = [].concat(...segs), out = []; let need = sec * sr;
-  for (let i = all.length - 1; i >= 0 && need > 0; i--) { out.unshift(all[i]); need -= all[i].length; }
-  return out;
-}
-async function joinTo16k(segs, sr) {
-  const gap = Math.round(0.25 * sr);
-  let n = 0; segs.forEach(s => s.forEach(b => n += b.length)); n += gap * segs.length;
-  const buf = new AudioBuffer({ length: Math.max(1, n), numberOfChannels: 1, sampleRate: sr });
-  const ch = buf.getChannelData(0); let o = 0;
-  segs.forEach(s => { s.forEach(b => { ch.set(b, o); o += b.length; }); o += gap; });
-  return toMono16k(buf);
+  lvl = Math.sqrt(e / d.length);
+  const x = rs.push(d); if (!x.length) return;
+  trk.push(x);
+  const ev = vad.push(x);
+  if (vad.on) heardAny = Date.now();
+  if (ev === 'end') schedule(true);
+  else if (vad.on && trk.now() - lastStep >= 0.6) schedule(false);
 }
 async function start() {
   loadModel();
@@ -638,15 +441,18 @@ async function start() {
       srcN.connect(node); node.connect(AC.destination);
     }
   } catch (e) { st('Mikrofonen kunne ikke startes: ' + esc(e.message)); return; }
-  listening = true; rec = true; seg = []; segOn = false; pre = []; attempt = []; attemptId = cur; floor = 0.003; heardAny = 0;
+  if (!trk) newTracker();
+  trk.mode = mode; trk.setVerse(cur);
+  rs = new Track.Resampler(AC.sampleRate); vad = new Track.Vad(0.7); lastStep = trk.now();
+  listening = true; rec = true; heardAny = 0;
   const t0 = Date.now();
   $('mic').textContent = '■ Stop'; $('mic').classList.add('rec');
   const tick = () => {
     if (!listening) return;
     const bar = `<span style="display:inline-block;vertical-align:middle;width:70px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-end:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
-    const what = segOn ? 'Hører dig…' : busy || pendingN ? 'Tjekker…' : 'Lytter. Recitér det markerede vers.';
+    const what = vad.on ? 'Hører dig…' : 'Lytter. Recitér det markerede vers.';
     const warn = Date.now() - t0 > 4000 && !heardAny && lvl < 0.0005 ? ' Jeg får ingen lyd fra mikrofonen.' : '';
-    if (!/Flot|ikke rigtige|galt/.test($('state').textContent) || segOn || busy) st(`${bar}<span class="dot"></span>${what}${warn}`);
+    if (!/rigtigt|fejl i vers|galt|Henter|Starter/.test($('state').textContent) || vad.on) st(`${bar}<span class="dot"></span>${what}${warn}`);
   };
   tick(); timer = setInterval(tick, 300);
 }
@@ -656,21 +462,31 @@ async function stop() {
   try { srcN.disconnect(); node.disconnect(); } catch (e) {}
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   $('mic').textContent = '● Start'; $('mic').classList.remove('rec');
-  st(pendingN ? 'Tjekker…' : '');
-  if (segOn && seg.length) { segOn = false; const s = seg; seg = []; endSegment(s); }
-  // det, der er læst af verset, bedømmes nu som færdigt
-  queue = queue.then(async () => {
-    if (attempt.length && attemptId === cur) { const id = cur; const res = await analyse(await joinTo16k(attempt, AC.sampleRate), id, true); attempt = []; report(res, id); }
-    else if (!/Flot|ikke rigtige/.test($('state').textContent)) st('');
-  });
+  st('');
+  schedule(true); // det, man nåede at læse, bedømmes nu
 }
 $('mic').onclick = () => rec ? stop() : start();
 $('fileB').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0]; if (!f) return;
   $('info').close();
-  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); const id = cur; report(await analyse(await toMono16k(await AC.decodeAudioData(await f.arrayBuffer())), id, true), id); }
-  catch (e) { st('Kunne ikke læse lydfilen: ' + esc(e.message)); }
+  if (listening) await stop();
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    const a = await toMono16k(await AC.decodeAudioData(await f.arrayBuffer()));
+    if (!trk) newTracker();
+    trk.mode = mode; trk.setVerse(cur); st('Tjekker…'); await loadModel();
+    const v = new Track.Vad(0.7), CH = 1600; let last = trk.now();
+    const evs = [];
+    for (let o = 0; o < a.length + 16000; o += CH) {
+      const x = o < a.length ? a.subarray(o, Math.min(a.length, o + CH)) : new Float32Array(CH);
+      trk.push(x); const e = v.push(x);
+      if (e === 'end') { evs.push(...await trk.step(true)); last = trk.now(); }
+      else if (v.on && trk.now() - last >= 0.6) { evs.push(...await trk.step(false)); last = trk.now(); }
+    }
+    evs.push(...await trk.step(true));
+    await handle(evs);
+  } catch (e) { st('Kunne ikke læse lydfilen: ' + esc(e.message)); }
   $('file').value = '';
 };
 
@@ -685,13 +501,13 @@ $('sura').onchange = () => go(CUM[+$('sura').value] + 1);
 $('from').onchange = () => go(CUM[+$('sura').value] + +$('from').value);
 $('prev').onclick = () => go(cur - 1);
 $('next').onclick = () => go(cur + 1);
-$('reset').onclick = () => { attempt = []; for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
+$('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); } for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
 $('infoB').onclick = () => $('info').showModal();
 function setMode(m, quiet) {
   mode = m; $('mHifz').setAttribute('aria-pressed', m === 'hifz'); $('mTaj').setAttribute('aria-pressed', m === 'tajwed');
  document.title = m === 'hifz' ? 'Hifz' : 'Tajwed';
   history.replaceState(null, '', '?m=' + m);
-  if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; attempt = []; save(); render(); st(''); }
+  if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; if (trk) { trk.clear(); trk.mode = m; trk.setVerse(cur); } save(); render(); st(''); }
 }
 $('mTaj').onclick = () => setMode('tajwed');
 $('mHifz').onclick = () => setMode('hifz');
