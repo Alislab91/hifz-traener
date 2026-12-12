@@ -140,12 +140,29 @@ dialog#pop ul{padding-inline-start:18px;margin:6px 0 12px}dialog#pop li{margin:4
 dialog#pop #popS{width:100%;height:42px}
 .hide .w.hd.ja{background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) bottom/100% 3px no-repeat,var(--badbg)!important;box-shadow:0 0 0 2px var(--badbg)}
 .hide .w.hd.ja.nx{box-shadow:0 0 0 2px #c9e2dd}
+/* mushaf: én rigtig side (15 linjer) ad gangen, uden at skulle rulle */
+.wrap{padding:6px 8px 0}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:6px}.top .mode{flex:1;margin:0}.top .mode button{height:38px;font-size:15px}
+#menuB{flex:0 0 46px;height:40px;padding:0;font-size:20px}
+dialog#menu{border:1px solid var(--line);border-radius:14px;padding:14px;max-width:min(560px,94vw);color:var(--ink);background:#fff}
+dialog#menu::backdrop{background:rgb(0 0 0/.3)}dialog#menu h3{margin:0 0 10px;font-size:17px}dialog#menu .x{float:right;height:34px;width:34px;padding:0}
+dialog#menu .bar{margin:0}dialog#menu select{max-width:100%}
+.page{padding:4px 6px;border-radius:10px;box-shadow:none}
+#text.mus{display:flex;flex-direction:column;justify-content:space-between;line-height:1;min-height:0;font-size:var(--fs,22px)}
+#text.mus .ln{display:block;white-space:nowrap;word-spacing:-.12em;text-align:justify;text-align-last:justify;height:var(--lh);line-height:var(--lh);overflow:visible}
+#text.mus .ln.c{text-align:center;text-align-last:center}
+#text.mus .ln.sh{text-align:center;text-align-last:center;border:1.5px solid var(--acc);border-radius:8px;color:var(--acc);font-size:.8em;height:calc(var(--lh) * .86);line-height:calc(var(--lh) * .86);margin:calc(var(--lh) * .07) 4px}
+#text.mus .ln.bs{text-align:center;text-align-last:center}
+#text.mus.meas .ln{text-align:right;text-align-last:right}
+#text.mus .ay{font-size:.62em;vertical-align:.15em}
+.pager.bot{margin:2px 0 0;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<div class="mode" role="group" aria-label="Øvelse"><button id="mHifz" aria-pressed="false">Hifz (udenad)</button><button id="mTaj" aria-pressed="true">Tajwed</button></div>
+<div class="top"><div class="mode" role="group" aria-label="Øvelse"><button id="mHifz" aria-pressed="false">Hifz (udenad)</button><button id="mTaj" aria-pressed="true">Tajwed</button></div><button id="menuB" class="tjb" aria-haspopup="dialog">☰</button></div>
+<dialog id="menu"><button id="menuX" class="x" aria-label="Luk">✕</button><h3>Vælg og indstil</h3>
 <div class="bar">
   <label class="f"><select id="juz" aria-label="Juz"><option value="">Vælg juz</option></select></label>
   <label class="f"><select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select></label>
@@ -155,6 +172,7 @@ dialog#pop #popS{width:100%;height:42px}
   <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
   <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
 </div>
+</dialog>
 
 <div class="page">
   <div id="text"><span id="load">Henter Koran-teksten…</span></div>
@@ -223,6 +241,8 @@ async function load() {
   if (!new URLSearchParams(location.search).get('m') && saved.mode) mode = saved.mode;
   setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
   fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
+  try { MUSH = await (await fetch('mushaf.json')).json(); } catch (e) { MUSH = null; }
+  if (document.fonts) document.fonts.ready.then(() => { if (MUSH) render(); });
   newTracker(); restoreRes(); syncRes();
   await go(saved.id || 1);
 }
@@ -265,6 +285,22 @@ function keepVisible(first) {
   if (r.bottom + lh * 1.2 > dockTop) document.body.scrollBy({ top: r.bottom + lh * 1.5 - dockTop, behavior: 'smooth' });
   else if (r.top < (first ? 60 : 10)) document.body.scrollBy({ top: r.top - 80, behavior: 'smooth' });
 }
+// skriftstørrelse: alle 15 linjer skal være på skærmen, og den længste linje skal være lige så bred som siden
+function fit() {
+  const T = $('text'), n = T.children.length || 15;
+  const dock = $('mic').closest('.dock').getBoundingClientRect().top, top = T.getBoundingClientRect().top + document.body.scrollTop;
+  const pagerH = $('pgInfo').parentElement.offsetHeight + 14;
+  const H = Math.max(240, Math.min(window.innerHeight, dock) - (top - document.body.scrollTop) - pagerH);
+  const lh = Math.floor(H / n);
+  T.style.setProperty('--lh', lh + 'px'); T.style.height = (lh * n) + 'px';
+  // mål den naturlige bredde ved en prøvestørrelse
+  T.style.setProperty('--fs', '20px'); T.classList.add('meas');
+  let wmax = 1; const rg = document.createRange(); for (const ln of T.querySelectorAll('.ln:not(.sh):not(.bs)')) { rg.selectNodeContents(ln); wmax = Math.max(wmax, rg.getBoundingClientRect().width); }
+  T.classList.remove('meas');
+  const W = T.clientWidth - 4, fs = Math.min(20 * W / wmax, lh / 1.45);
+  T.style.setProperty('--fs', fs.toFixed(1) + 'px');
+}
+window.addEventListener('resize', () => { if ($('text').classList.contains('mus')) fit(); });
 function render() {
   if (!words.length) return;
   const byW = {};
@@ -274,9 +310,14 @@ function render() {
   const pre = hifzPrefix();
   const nx = nextWord();
   let open = 0;
+  const rows = MUSH && MUSH[view - 1], starts = {};
+  if (rows) rows.forEach((r, j) => { if (Array.isArray(r)) starts[r[0] + ':' + r[1]] = j; });
+  const lines = rows ? rows.map(r => '') : null; let li = -1;
+  const put = x => { if (lines) { if (li >= 0) lines[li] += x; } else html += x; };
   words.forEach((w, i) => {
-    if (w.su >= 0 && i > 0) { if (open) { html += '</span>'; open = 0; } html += `<div class="sh">${esc(Q[w.su][0])}</div>`; }
-    if (open !== w.id) { if (open) html += '</span> '; html += `<span class="vs${w.id === cur ? ' ca' : ''}">`; open = w.id; }
+    if (lines && starts[w.id + ':' + w.k] != null) { if (open) { put('</span>'); open = 0; } li = starts[w.id + ':' + w.k]; }
+    else if (!lines && w.su >= 0 && i > 0) { if (open) { html += '</span>'; open = 0; } html += `<div class="sh">${esc(Q[w.su][0])}</div>`; }
+    if (open !== w.id) { if (open) put('</span> '); put(`<span class="vs${w.id === cur ? ' ca' : ''}">`); open = w.id; }
     let c = 'w';
     const r = byW[w.id] && byW[w.id][w.k];
     if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja' : ' ok') : ' hd'; // fejl vises med rødt (ordet står der)
@@ -285,10 +326,15 @@ function render() {
     if (w.id === cur) c += ' ca';
     if (w.id === cur && w.k === sel) c += ' sel';
     if (w.id === cur && w.k === nx) c += ' nx';
-    html += `<span class="${c}" data-i="${i}">${wh(w)}</span>${w.a ? ` <span class="ay${w.id === cur ? ' ca' : ''}">${w.a.toLocaleString('ar-EG')}</span>` : ' '}`;
+    put(`<span class="${c}" data-i="${i}">${wh(w)}</span>${w.a ? ` <span class="ay${w.id === cur ? ' ca' : ''}">${w.a.toLocaleString('ar-EG')}</span>` : ' '}`);
   });
-  if (open) html += '</span>';
+  if (open) put('</span>');
+  if (lines) html = rows.map((r, j) => typeof r === 'string'
+    ? (r === 'B' ? '<div class="ln bs">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>' : `<div class="ln sh">سُورَةُ ${esc(Q[+r.slice(1)][0])}</div>`)
+    : `<div class="ln${view <= 2 ? ' c' : ''}">${lines[j]}</div>`).join('');
+  $('text').classList.toggle('mus', !!lines);
   $('text').innerHTML = html;
+  if (lines) fit();
   if (listening) requestAnimationFrame(() => keepVisible(false));
   $('text').classList.toggle('hide', hide); $('text').classList.toggle('tj', tj);
   const su = suOf(cur);
@@ -413,7 +459,7 @@ async function toMono16k(buf) {
   return (await oc.startRendering()).getChannelData(0);
 }
 // ---------- sporing: hvor er læseren, og hvilke ord er læst rigtigt (track.js) ----------
-let trk = null, hearFn = null, modelNote = '';
+let trk = null, hearFn = null, modelNote = '', MUSH = null;
 function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], mode, id: cur, tempo }); }
 // resultaterne gemmes på telefonen, så farverne er der stadig, når siden åbnes igen
 const resKey = () => 'res_' + mode;
@@ -569,6 +615,9 @@ $('prev').onclick = () => go(cur - 1);
 $('next').onclick = () => go(cur + 1);
 $('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); saveRes(); } for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
 $('infoB').onclick = () => $('info').showModal();
+$('menuB').onclick = () => $('menu').showModal(); $('menuX').onclick = () => $('menu').close();
+$('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); };
+['juz', 'sura', 'from'].forEach(k => $(k).addEventListener('change', () => setTimeout(() => $('menu').close(), 150)));
 function setMode(m, quiet) {
   mode = m; $('mHifz').setAttribute('aria-pressed', m === 'hifz'); $('mTaj').setAttribute('aria-pressed', m === 'tajwed');
  document.title = m === 'hifz' ? 'Hifz' : 'Tajwed';

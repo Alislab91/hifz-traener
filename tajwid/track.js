@@ -100,7 +100,7 @@ class Tracker {
     this.setVerse(o.id || 1);
   }
   now() { return this.N / SR; }
-  setVerse(id) { this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; }
+  setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; }
   verse(id) { return this.V[id] || (this.V[id] = { w: {}, t: {}, passed: new Set(), heard: '', ref: null }); }
   clear(id) { if (id == null) this.V = {}; else delete this.V[id]; }
   push(x) {
@@ -181,7 +181,7 @@ class Tracker {
     if (S.role === 'prev') {
       // læser et tidligere vers igen
       if (L.p1 - L.p0 < 10 || L.p0 !== S.off || L.p1 - S.off < S.f.spans[Math.min(1, S.f.spans.length - 1)][1]) return null;
-      const from = id; this.cur = S.id; this.anchor = times[L.h0] - 0.1; this.wt = []; this.pos = 0; this.next = 0;
+      const from = id; this.passStart = 0; this.cur = S.id; this.anchor = times[L.h0] - 0.1; this.wt = []; this.pos = 0; this.next = 0;
       for (const v of [S.id, from]) { const V = this.verse(v); for (const k in V.w) if (!V.passed.has(+k)) delete V.w[k]; }
       return { ev: { type: 'back', from, to: S.id }, rest: L.h0 };
     }
@@ -199,6 +199,7 @@ class Tracker {
     const back = s < this.pos - 1 && (L.kind === 'jump' || (L.h0 >= 4 && this.posAt(times[L.h0]) >= s + 2) || (L.h0 < 4 && start[L.p0] > 0));
     const V = this.verse(id);
     if (back) {
+      this.passStart = s;
       // forfra / nogle ord tilbage: fejl fra og med ord s bedømmes igen, og ord der blev bedømt ud fra lyd efter
       // at man gik tilbage (fordi appen først troede, man fortsatte), glemmes
       const tb = times[L.h0] - 0.15;
@@ -213,6 +214,8 @@ class Tracker {
       // læst videre ind i næste vers uden pause: bedøm resten af dette vers, og gå videre
       const hN = L.at.get(cs.off + cs.len) ?? L.h1;
       this.judge(id, s, sJ, nW - 1, H.slice(L.h0, hN), probs.slice(L.h0, hN), times.slice(L.h0, hN + 1), true, false, tOf);
+      this.missed(id, this.passStart || 0, nW);
+      this.passStart = 0;
       this.cur = id + 1; this.anchor = times[hN] - 0.1; this.wt = []; this.pos = 0; this.next = 0;
       return { ev: { type: 'advance', from: id, to: id + 1 }, rest: hN };
     }
@@ -228,17 +231,21 @@ class Tracker {
       const pa = cs.off + sp[e - 1][0], ha = L.at.get(pa);
       if (ha != null) { const Pp = P.slice(pa, L.p1), Hh = H.slice(ha, L.h1); if (C.distance(Pp, Hh) > 0.45 * Math.max(Pp.length, Hh.length)) eJ = e - 2; }
     }
-    // ord, som sporingen sprang over (typisk fordi der blev sagt noget forkert), tæller som fejl
-    if (!back && eJ >= sJ && this.next > 0 && sJ > this.next && sJ - this.next <= 3)
-      for (let k = this.next; k < sJ; k++) if (!V.passed.has(k) && !V.w[k])
-        V.w[k] = { word: aya.w[k], index: k, stop: false, ok: false, madd: [], notes: [{ rule: 'word', severity: 'jali', expected: '', heard: '', pos: null, msg: { da: 'Ordet blev ikke hørt rigtigt.', ar: 'لم تُسمع الكلمة بشكل صحيح' } }] };
+    // ord før dem, der nu bedømmes, som aldrig blev hørt rigtigt (sprunget over eller sagt forkert), tæller som fejl
+    if (eJ >= sJ) this.missed(id, this.passStart || 0, sJ);
     if (eJ >= sJ) this.next = Math.max(this.next, eJ + 1); // markeringen går kun frem (undtagen når man går tilbage)
     if (eJ >= sJ) this.judge(id, s, sJ, eJ, H.slice(L.h0), probs.slice(L.h0), times.slice(L.h0), final, final && eJ === e, tOf, e);
     if (ends) {
-      this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0;
+      this.missed(id, this.passStart || 0, nW);
+      this.passStart = 0; this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0;
       return { ev: { type: 'advance', from: id, to: this.cur, done: true }, rest: null };
     }
     return { ev: { type: 'pos', id, word: e, from: s }, rest: null };
+  }
+  missed(id, a, b) {
+    const V = this.verse(id), aya = this.cache[id].aya;
+    for (let k = a; k < b; k++) if (!V.passed.has(k) && !V.w[k])
+      V.w[k] = { word: aya.w[k], index: k, stop: false, ok: false, madd: [], notes: [{ rule: 'word', severity: 'jali', expected: '', heard: '', pos: null, msg: { da: 'Ordet blev ikke hørt rigtigt.', ar: 'لم تُسمع الكلمة بشكل صحيح' } }] };
   }
   // bedøm ordene sJ..eJ (ord s er med i referencen, men kan være halvt hørt). pausal: læseren stoppede efter eJ
   judge(id, s, sJ, eJ, H, probs, times, final, pausal, tOf, eR = eJ) { // eR: sidste ord i referencen (det ord, man er i gang med)
