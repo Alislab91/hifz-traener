@@ -133,6 +133,13 @@ body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-beh
 .mode{display:flex;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .mode button{flex:1;border:0;border-radius:0;height:34px;font-size:15px}.mode button[aria-pressed=true]{background:var(--acc);color:#fff}
 .hide .w.hd.ja{background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) bottom/100% 3px no-repeat}
+dialog#pop{border:1px solid var(--line);border-radius:14px;padding:14px 16px;max-width:min(420px,90vw);color:var(--ink);background:#fff}
+dialog#pop::backdrop{background:rgb(0 0 0/.3)}dialog#pop .x{float:right;height:34px;width:34px;padding:0}
+dialog#pop .ar{display:block;font:34px/1.7 "DigitalKhatt","Amiri Quran",serif;direction:rtl;text-align:center;color:var(--bad);margin:6px 0}
+dialog#pop ul{padding-inline-start:18px;margin:6px 0 12px}dialog#pop li{margin:4px 0}dialog#pop .ma{display:block;direction:rtl;color:var(--mute);font-size:14px}
+dialog#pop #popS{width:100%;height:42px}
+.hide .w.hd.ja{background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) bottom/100% 3px no-repeat,var(--badbg)!important;box-shadow:0 0 0 2px var(--badbg)}
+.hide .w.hd.ja.nx{box-shadow:0 0 0 2px #c9e2dd}
 </style>
 </head>
 <body>
@@ -161,9 +168,10 @@ body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-beh
   </nav>
 </div>
 
-<h2>Bemærkninger</h2>
+<div hidden><h2>Bemærkninger</h2>
 <ul class="notes" id="notes"><li>Recitér det markerede vers for at få bemærkninger.</li></ul>
-<details id="phD" hidden><summary>Hvad modellen hørte (fonetisk)</summary><p>Hørt:</p><div class="ph" id="phH"></div><p>Forventet:</p><div class="ph" id="phE"></div></details>
+<details id="phD" hidden><summary>Hvad modellen hørte (fonetisk)</summary><p>Hørt:</p><div class="ph" id="phH"></div><p>Forventet:</p><div class="ph" id="phE"></div></details></div>
+<dialog id="pop"><button id="popX" class="x" aria-label="Luk">✕</button><div id="popB"></div><button id="popS" class="tjb">🔊 Hør ordet</button></dialog>
 
 
 <dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
@@ -309,11 +317,17 @@ function say(s, a, k) {
 $('text').onclick = e => {
   const el = e.target.closest('.w'); if (!el) return;
   const w = words[+el.dataset.i];
-  { const su = suOf(w.id); say(su + 1, w.id - CUM[su], w.k + 1); }
-  if (w.id !== cur) { go(w.id); return; }
-  sel = w.k; render();
-  const li = document.querySelector(`.notes li[data-k="${sel}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (w.id !== cur) { go(w.id); return; } // første tryk på et andet vers: vælg kun verset
+  const su = suOf(w.id), play = () => say(su + 1, w.id - CUM[su], w.k + 1);
+  const R = RES[cur], x = R && R.out.find(y => y.index === w.k && !y.pending);
+  if (x && x.notes.length) { // fejl: vis den i en pop-up
+    $('popB').innerHTML = `<b>Ord ${w.k + 1}</b><span class="ar">${esc(D(w.t))}</span><ul>${x.notes.map(n => `<li>${esc(n.msg.da)}<span class="ma">${esc(n.msg.ar)}</span></li>`).join('')}</ul>`;
+    $('popS').onclick = play; $('pop').showModal(); return;
+  }
+  play();
 };
+$('popX').onclick = () => $('pop').close();
+$('pop').onclick = e => { if (e.target === $('pop')) $('pop').close(); };
 function hifzPrefix() { const R = RES[cur], P = new Set(R ? R.passed : []); let k = 0; while (P.has(k)) k++; return k; }
 function showNotes() {
   const R = RES[cur];

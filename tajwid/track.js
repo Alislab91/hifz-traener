@@ -118,7 +118,7 @@ class Tracker {
     const now = this.now();
     if (now - this.anchor < 0.35) return [];
     let t0;
-    { const target = Math.max(0, this.pos - 2); let tw = null; for (const [t, k] of this.wt) if (k === target) tw = t;
+    { const target = Math.max(0, Math.min(this.pos - 2, this.next - 1)); /* vinduet skal dække ord, der endnu ikke er bedømt */ let tw = null; for (const [t, k] of this.wt) if (k === target) tw = t;
       t0 = tw != null ? Math.min(tw - 0.25, now - 3) : now - 10; t0 = Math.max(t0, this.anchor, now - 10); }
     let audio = this.audioFrom(t0);
     let peak = 0; for (let k = 0; k < audio.length; k++) peak = Math.max(peak, Math.abs(audio[k]));
@@ -228,6 +228,10 @@ class Tracker {
       const pa = cs.off + sp[e - 1][0], ha = L.at.get(pa);
       if (ha != null) { const Pp = P.slice(pa, L.p1), Hh = H.slice(ha, L.h1); if (C.distance(Pp, Hh) > 0.45 * Math.max(Pp.length, Hh.length)) eJ = e - 2; }
     }
+    // ord, som sporingen sprang over (typisk fordi der blev sagt noget forkert), tæller som fejl
+    if (!back && eJ >= sJ && this.next > 0 && sJ > this.next && sJ - this.next <= 3)
+      for (let k = this.next; k < sJ; k++) if (!V.passed.has(k) && !V.w[k])
+        V.w[k] = { word: aya.w[k], index: k, stop: false, ok: false, madd: [], notes: [{ rule: 'word', severity: 'jali', expected: '', heard: '', pos: null, msg: { da: 'Ordet blev ikke hørt rigtigt.', ar: 'لم تُسمع الكلمة بشكل صحيح' } }] };
     if (eJ >= sJ) this.next = Math.max(this.next, eJ + 1); // markeringen går kun frem (undtagen når man går tilbage)
     if (eJ >= sJ) this.judge(id, s, sJ, eJ, H.slice(L.h0), probs.slice(L.h0), times.slice(L.h0), final, final && eJ === e, tOf, e);
     if (ends) {
@@ -267,11 +271,13 @@ class Tracker {
 }
 // hifz tæller kun ord-fejl: forkert bogstav eller vokal, et manglende ord. Ikke madd-længde, shadda osv.,
 // og ikke hvordan sidste ord udtales ved et stop (waqf: ة→ه, tanwin→alif, vokalen falder væk).
+const MARK = new Set(['ڇ', 'ـ', 'ۜ', 'ؙ', '۪', 'ٲ']);
 const SOFT = new Set(['ا', 'ه', 'ۥ', 'ۦ', 'ء', 'َ', 'ُ', 'ِ', 'ت', 'ن']);
 function hifzErr(n, atStop) {
   if (n.rule === 'word' || n.rule === 'vowel') return !(n.rule === 'vowel' && atStop);
   if (!['letter', 'dropped', 'added'].includes(n.rule)) return false;
   const chs = [...String(n.expected || '') + String(n.heard || '')];
+  if (chs.every(c => MARK.has(c) || 'َُِ'.includes(c)) && chs.some(c => MARK.has(c))) return false; // qalqala-ekko hørt som en kort vokal o.l., ikke et bogstav
   if (chs.every(c => ['ا', 'ۥ', 'ۦ', 'َ', 'ُ', 'ِ'].includes(c))) return false;
   if (atStop && chs.every(c => SOFT.has(c))) return false;
   return true;
