@@ -223,6 +223,7 @@ async function load() {
   if (!new URLSearchParams(location.search).get('m') && saved.mode) mode = saved.mode;
   setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
   fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
+  newTracker(); restoreRes(); syncRes();
   await go(saved.id || 1);
 }
 function getRef(s) { if (!REF[s]) REF[s] = fetch(`ref/${String(s + 1).padStart(3, '0')}.json`).then(r => r.json()); return REF[s]; }
@@ -257,6 +258,13 @@ function wh(w) {
   let o = '', j = 0; while (j < cs.length) { let e = j; while (e < cs.length && col[e] === col[j]) e++; const seg = esc(D(cs.slice(j, e).join(''))); o += col[j] < 0 ? seg : `<span class="t-${TC[col[j]]}">${seg}</span>`; j = e; }
   return w.h = o;
 }
+// sørg for at ordet man er ved (og linjen efter) ikke ligger under knapperne i bunden eller over toppen
+function keepVisible(first) {
+  const el = document.querySelector('#text .w.nx') || document.querySelector('#text .w.ca'); if (!el) return;
+  const r = el.getBoundingClientRect(), dockTop = $('mic').closest('.dock').getBoundingClientRect().top, lh = r.height || 50;
+  if (r.bottom + lh * 1.2 > dockTop) document.body.scrollBy({ top: r.bottom + lh * 1.5 - dockTop, behavior: 'smooth' });
+  else if (r.top < (first ? 60 : 10)) document.body.scrollBy({ top: r.top - 80, behavior: 'smooth' });
+}
 function render() {
   if (!words.length) return;
   const byW = {};
@@ -281,6 +289,7 @@ function render() {
   });
   if (open) html += '</span>';
   $('text').innerHTML = html;
+  if (listening) requestAnimationFrame(() => keepVisible(false));
   $('text').classList.toggle('hide', hide); $('text').classList.toggle('tj', tj);
   const su = suOf(cur);
   $('pgInfo').textContent = `Side ${view} · vers ${su + 1}:${cur - CUM[su]}`;
@@ -302,7 +311,7 @@ async function go(id, auto) {
   let j = 0; JUZ.forEach((x, i) => { if (CUM[x[0] - 1] + x[1] <= id) j = i; }); $('juz').value = String(j); // den juz verset ligger i
   if (p !== view || !words.length) await buildPage(p);
   render();
-  { const el = document.querySelector('#text .w.ca'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  keepVisible(true);
   getRef(su);
 }
 // ord-for-ord-oplæsning (Quran.com's ord-lyd), tryk på et ord
@@ -406,8 +415,24 @@ async function toMono16k(buf) {
 // ---------- sporing: hvor er læseren, og hvilke ord er læst rigtigt (track.js) ----------
 let trk = null, hearFn = null, modelNote = '';
 function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], mode, id: cur, tempo }); }
+// resultaterne gemmes på telefonen, så farverne er der stadig, når siden åbnes igen
+const resKey = () => 'res_' + mode;
+function saveRes() {
+  if (!trk) return;
+  try {
+    const o = {};
+    for (const id in trk.V) { const V = trk.V[id], w = {}; for (const k in V.w) { const x = V.w[k]; w[k] = { ok: x.ok, n: x.notes.map(n => ({ rule: n.rule, severity: n.severity, msg: n.msg })) }; } if (Object.keys(w).length) o[id] = { w, p: [...V.passed] }; }
+    localStorage.setItem(resKey(), JSON.stringify(o));
+  } catch (e) { console.warn(e); }
+}
+function restoreRes() {
+  if (!trk) return;
+  let o = {}; try { o = JSON.parse(localStorage.getItem(resKey()) || '{}'); } catch (e) {}
+  trk.clear();
+  for (const id in o) { const V = trk.verse(+id); V.passed = new Set(o[id].p); for (const k in o[id].w) { const x = o[id].w[k]; V.w[k] = { index: +k, ok: x.ok, notes: x.n, madd: [], stop: false, word: '' }; } }
+}
 function nextWord() { return trk && trk.cur === cur ? trk.next : 0; }
-function syncRes() { for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
+function syncRes() { saveRes(); for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
 function errorsIn(id) { const R = RES[id]; return R ? R.out.filter(x => !x.ok).length : 0; }
 function report(id, done) {
   const n = errorsIn(id), v = id - CUM[suOf(id)];
@@ -542,13 +567,13 @@ $('sura').onchange = () => go(CUM[+$('sura').value] + 1);
 $('from').onchange = () => go(CUM[+$('sura').value] + +$('from').value);
 $('prev').onclick = () => go(cur - 1);
 $('next').onclick = () => go(cur + 1);
-$('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); } for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
+$('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); saveRes(); } for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
 $('infoB').onclick = () => $('info').showModal();
 function setMode(m, quiet) {
   mode = m; $('mHifz').setAttribute('aria-pressed', m === 'hifz'); $('mTaj').setAttribute('aria-pressed', m === 'tajwed');
  document.title = m === 'hifz' ? 'Hifz' : 'Tajwed';
   history.replaceState(null, '', '?m=' + m);
-  if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; if (trk) { trk.clear(); trk.mode = m; trk.setVerse(cur); } save(); render(); st(''); }
+  if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; if (trk) { trk.mode = m; restoreRes(); trk.setVerse(cur); syncRes(); } save(); render(); st(''); }
 }
 $('mTaj').onclick = () => setMode('tajwed');
 $('mHifz').onclick = () => setMode('hifz');
