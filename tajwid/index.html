@@ -271,7 +271,7 @@ function render() {
     if (open !== w.id) { if (open) html += '</span> '; html += `<span class="vs${w.id === cur ? ' ca' : ''}">`; open = w.id; }
     let c = 'w';
     const r = byW[w.id] && byW[w.id][w.k];
-    if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja hd' : ' ok') : ' hd';
+    if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja' : ' ok') : ' hd'; // fejl vises med rødt (ordet står der)
     else if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
     else if (w.id >= cur) c += ' hd';
     if (w.id === cur) c += ' ca';
