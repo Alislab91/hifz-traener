@@ -299,7 +299,8 @@ async function go(id, auto) {
 }
 // ord-for-ord-oplæsning (Quran.com's ord-lyd), tryk på et ord
 const wbw = new Audio(); let wbwOn = false;
-wbw.onplay = () => { wbwOn = true; }; wbw.onended = wbw.onpause = () => { setTimeout(() => { wbwOn = false; }, 300); };
+let wbwT = 0;
+wbw.onplay = () => { wbwOn = true; wbwT = Date.now(); }; wbw.onended = wbw.onpause = wbw.onstalled = wbw.onabort = () => { setTimeout(() => { wbwOn = false; }, 300); };
 function say(s, a, k) {
   const n = x => String(x).padStart(3, '0'), f = `${n(s)}_${n(a)}_${n(k)}.mp3`;
   wbw.onerror = () => { if (!wbw.src.includes('verses.quran.com')) { wbw.src = 'https://verses.quran.com/wbw/' + f; wbw.play().catch(() => {}); } };
@@ -338,37 +339,47 @@ $('notes').onclick = e => { const li = e.target.closest('li[data-k]'); if (!li) 
 function loadModel() {
   if (modelP) return modelP;
   modelP = (async () => {
-    st('Henter tajwed-modellen (23 MB, kun første gang)…'); prog(0);
+    modelNote = 'Henter tajwed-modellen (23 MB, kun første gang)…'; st(modelNote); prog(0);
     const res = await fetch('model/model-int8.onnx');
     const total = +res.headers.get('content-length') || 23173931;
     const rd = res.body.getReader(); const parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; prog(Math.min(1, got / total)); }
     const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
     const wasmPaths = new URL('ort/', location.href).href;
-    st('Starter modellen…');
-    try { // helst i baggrunden (Web Worker), så siden ikke fryser
-      const w = new Worker('hear-worker.js'); let n = 0; const waits = {};
+    modelNote = 'Starter modellen…'; st(modelNote);
+    const mainThread = async () => {
+      ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = wasmPaths;
+      const s = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+      const run = async (mel, T) => { const o = await s.run({ mel: new ort.Tensor('float32', mel, [1, 80, T]), riwaya: new ort.Tensor('int64', BigInt64Array.from([0n]), [1]) }); return { lp: o.logprobs.data, F: o.logprobs.dims[1] }; };
+      hearFn = a => Tajwid.hear(a, run);
+      return s;
+    };
+    let w = null;
+    try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
+      w = new Worker('hear-worker.js'); let n = 0; const waits = {};
+      const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
-      const call = (msg, tr) => new Promise((ok, bad) => { const id = ++n; waits[id] = d => d.err ? bad(new Error(d.err)) : ok(d); w.postMessage(Object.assign({ id }, msg), tr || []); });
-      await call({ type: 'init', buf: buf.slice(0), wasmPaths });
-      hearFn = async a => { const c = a.slice(); return (await call({ type: 'hear', audio: c }, [c.buffer])).h; };
+      w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
+      const call = (msg, tr, ms) => new Promise((ok, bad) => { const id = ++n; const to = setTimeout(() => { delete waits[id]; bad(new Error('timeout')); }, ms);
+        waits[id] = d => { clearTimeout(to); d.err ? bad(new Error(d.err)) : ok(d); }; w.postMessage(Object.assign({ id }, msg), tr || []); });
+      await call({ type: 'init', buf: buf.slice(0), wasmPaths }, [], 20000);
+      let fallback = null;
+      hearFn = async a => {
+        if (fallback) return fallback(a);
+        const c = a.slice();
+        try { return (await call({ type: 'hear', audio: c }, [c.buffer], 15000)).h; }
+        catch (e) { console.warn('worker hear', e); try { w.terminate(); } catch (x) {} await mainThread(); fallback = hearFn; return hearFn(a); }
+      };
       sess = { worker: w };
     } catch (e) {
-      console.warn('worker', e);
-      ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = wasmPaths;
-      sess = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
-      hearFn = a => Tajwid.hear(a, runModel);
+      console.warn('worker', e); try { w && w.terminate(); } catch (x) {}
+      sess = await mainThread();
     }
-    prog(null); if (!rec) st('Klar.');
+    modelNote = ''; prog(null); if (!rec) st('Klar.');
     return sess;
   })();
-  modelP.catch(e => { modelP = null; prog(null); st('Kunne ikke hente modellen: ' + esc(e.message)); });
+  modelP.catch(e => { modelP = null; modelNote = ''; prog(null); st('Kunne ikke hente modellen: ' + esc(e.message)); });
   return modelP;
-}
-async function runModel(mel, T) {
-  const s = await loadModel();
-  const o = await s.run({ mel: new ort.Tensor('float32', mel, [1, 80, T]), riwaya: new ort.Tensor('int64', BigInt64Array.from([0n]), [1]) });
-  return { lp: o.logprobs.data, F: o.logprobs.dims[1] };
 }
 
 // ---------- lyd ----------
@@ -379,7 +390,7 @@ async function toMono16k(buf) {
   return (await oc.startRendering()).getChannelData(0);
 }
 // ---------- sporing: hvor er læseren, og hvilke ord er læst rigtigt (track.js) ----------
-let trk = null, hearFn = null;
+let trk = null, hearFn = null, modelNote = '';
 function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], mode, id: cur, tempo }); }
 function nextWord() { return trk && trk.cur === cur ? trk.next : 0; }
 function syncRes() { for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
@@ -423,12 +434,13 @@ process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n
 registerProcessor('tap',Tap)`;
 let stream = null, node = null, srcN = null, listening = false, lvl = 0, timer = null, rs = null, vad = null, heardAny = 0;
 function onBlock(d) {
+  if (wbwOn && Date.now() - wbwT > 4000) wbwOn = false; // et ord varer aldrig så længe
   if (wbwOn || !listening) return; // ord-oplæsningen må ikke høres som recitation
   let e = 0; for (let k = 0; k < d.length; k++) e += d[k] * d[k];
   lvl = Math.sqrt(e / d.length);
-  const x = rs.push(d); if (!x.length) return;
-  trk.push(x);
-  const ev = vad.push(x);
+  let x, ev;
+  try { x = rs.push(d); if (!x.length) return; trk.push(x); ev = vad.push(x); }
+  catch (e) { console.error(e); st('Fejl i lyden: ' + esc(e.message)); return; }
   if (vad.on) heardAny = Date.now();
   if (ev === 'end') schedule(true);
   else if (vad.on && trk.now() - lastStep >= 0.6) schedule(false);
@@ -454,18 +466,20 @@ async function start() {
       srcN.connect(node); node.connect(AC.destination);
     }
   } catch (e) { st('Mikrofonen kunne ikke startes: ' + esc(e.message)); return; }
-  if (!trk) newTracker();
-  trk.mode = mode; trk.setVerse(cur);
-  rs = new Track.Resampler(AC.sampleRate); vad = new Track.Vad(0.7); lastStep = trk.now();
+  try {
+    if (!trk) newTracker();
+    trk.mode = mode; trk.setVerse(cur);
+    rs = new Track.Resampler(AC.sampleRate); vad = new Track.Vad(0.7); lastStep = trk.now();
+  } catch (e) { st('Kunne ikke starte: ' + esc(e.message) + '. Genindlæs siden.'); return; }
   listening = true; rec = true; heardAny = 0;
   const t0 = Date.now();
   $('mic').textContent = '■ Stop'; $('mic').classList.add('rec');
   const tick = () => {
     if (!listening) return;
     const bar = `<span style="display:inline-block;vertical-align:middle;width:70px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-end:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
-    const what = vad.on ? 'Hører dig…' : 'Lytter. Recitér det markerede vers.';
+    const what = modelNote || (vad.on ? 'Hører dig…' : 'Lytter. Recitér det markerede vers.');
     const warn = Date.now() - t0 > 4000 && !heardAny && lvl < 0.0005 ? ' Jeg får ingen lyd fra mikrofonen.' : '';
-    if (!/rigtigt|fejl i vers|galt|Henter|Starter/.test($('state').textContent) || vad.on) st(`${bar}<span class="dot"></span>${what}${warn}`);
+    if (!/rigtigt|fejl i vers|galt|Kunne|Fejl/.test($('state').textContent) || vad.on || modelNote) st(`${bar}<span class="dot"></span>${what}${warn}`);
   };
   tick(); timer = setInterval(tick, 300);
 }

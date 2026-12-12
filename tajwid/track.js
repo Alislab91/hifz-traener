@@ -186,6 +186,10 @@ class Tracker {
       return { ev: { type: 'back', from, to: S.id }, rest: L.h0 };
     }
     if (S.role !== 'cur') return null;
+    // passer det hørte ikke godt nok til verset (fx et andet vers, eller noget helt andet), bedømmes intet
+    { const Pp = P.slice(L.p0, L.p1), Hh = H.slice(L.h0, L.h1), d = C.distance(Pp, Hh), len = Math.max(Pp.length, Hh.length);
+      const expected = L.kind === 'start' && start[L.p0] === 0 && L.h0 < 4;
+      if (len < 4 || d > 0.35 * len || (!expected && Pp.length < 10)) { this.dbg = (this.dbg || '') + ' usikker'; return null; } }
     const sp = cs.f.spans, nW = sp.length, aya = cs.aya;
     const loc = p => p - cs.off;
     const wordAt = p => { let k = 0; while (k < nW - 1 && sp[k][1] <= p) k++; return k; };
