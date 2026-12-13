@@ -156,13 +156,27 @@ dialog#menu .bar{margin:0}dialog#menu select{max-width:100%}
 #text.mus.meas .ln{text-align:right;text-align-last:right}
 #text.mus .ay{font-size:.62em;vertical-align:.15em}
 .pager.bot{margin:2px 0 0;font-size:12px}
+/* top: surah, juz, side; Hifz/Tajwed ligger i menuen */
+.hdr{flex:1;display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;font-size:14px;color:var(--mute);min-width:0;white-space:nowrap;overflow:hidden}
+.hdr b{color:var(--ink);font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis}.hdr #hJuz,.hdr #hPage{flex:0 0 auto}
+.hdr i{margin-inline-start:auto;font-style:normal;font-size:12px;color:var(--acc);border:1px solid var(--acc);border-radius:8px;padding:1px 7px}
+dialog#menu .mode{margin:0 0 12px}
+dialog#menu #reset{width:100%;height:40px;margin-top:10px}
+/* nederst: « side, ‹ vers, lille rund optageknap (grøn = klar, rød = optager), › vers, » side */
+.dock{gap:10px;align-items:center}
+.dock button.ar1,.dock button.ar2{flex:0 0 52px;max-width:52px;height:44px;padding:0;font-size:24px;line-height:1}
+.dock button.ar2{font-size:22px;letter-spacing:-1px}
+.dock #mic{flex:0 0 56px;max-width:56px;width:56px;height:56px;border-radius:50%;padding:0;margin:0 8px;border:0;background:#1f9d55 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z'/%3E%3C/svg%3E") center/26px no-repeat!important;box-shadow:0 2px 6px rgb(0 0 0/.2)}
+.dock #mic.rec{background:#d32f2f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3C/svg%3E") center/22px no-repeat!important;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgb(211 47 47/.5)}70%{box-shadow:0 0 0 10px rgb(211 47 47/0)}100%{box-shadow:0 0 0 0 rgb(211 47 47/0)}}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<div class="top"><div class="mode" role="group" aria-label="Øvelse"><button id="mHifz" aria-pressed="false">Hifz (udenad)</button><button id="mTaj" aria-pressed="true">Tajwed</button></div><button id="menuB" class="tjb" aria-haspopup="dialog">☰</button></div>
+<div class="top"><button id="hdr" class="hdr" aria-haspopup="dialog"><b id="hSura"></b><span id="hJuz"></span><span id="hPage"></span><i id="hMode"></i></button><button id="menuB" class="tjb" aria-label="Menu" aria-haspopup="dialog">☰</button></div>
 <dialog id="menu"><button id="menuX" class="x" aria-label="Luk">✕</button><h3>Vælg og indstil</h3>
+<div class="mode" role="group" aria-label="Øvelse"><button id="mHifz" aria-pressed="false">Hifz (udenad)</button><button id="mTaj" aria-pressed="true">Tajwed</button></div>
 <div class="bar">
   <label class="f"><select id="juz" aria-label="Juz"><option value="">Vælg juz</option></select></label>
   <label class="f"><select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select></label>
@@ -172,6 +186,7 @@ dialog#menu .bar{margin:0}dialog#menu select{max-width:100%}
   <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
   <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
 </div>
+<button id="reset" class="tjb">Forfra: nulstil dette vers</button>
 </dialog>
 
 <div class="page">
@@ -179,10 +194,11 @@ dialog#menu .bar{margin:0}dialog#menu select{max-width:100%}
   <div class="pager bot"><span id="pgInfo"></span><span class="state" id="state"></span></div>
   <div class="prog" id="prog" hidden><i></i></div>
   <nav class="dock" aria-label="Kontroller">
-    <button id="prev" aria-label="Forrige vers">‹</button>
-    <button id="reset">Forfra</button>
-    <button class="pri" id="mic">● Start</button>
-    <button id="next" aria-label="Næste vers">›</button>
+    <button id="pPrev" class="ar2" aria-label="Forrige side">«</button>
+    <button id="prev" class="ar1" aria-label="Forrige vers">‹</button>
+    <button id="mic" aria-label="Start optagelse"></button>
+    <button id="next" class="ar1" aria-label="Næste vers">›</button>
+    <button id="pNext" class="ar2" aria-label="Næste side">»</button>
   </nav>
 </div>
 
@@ -338,7 +354,11 @@ function render() {
   if (listening) requestAnimationFrame(() => keepVisible(false));
   $('text').classList.toggle('hide', hide); $('text').classList.toggle('tj', tj);
   const su = suOf(cur);
-  $('pgInfo').textContent = `Side ${view} · vers ${su + 1}:${cur - CUM[su]}`;
+  $('pgInfo').textContent = `Vers ${su + 1}:${cur - CUM[su]}`;
+  let jz = 0; JUZ.forEach((x, i) => { if (CUM[x[0] - 1] + x[1] <= PAGES[view - 1]) jz = i; });
+  $('hSura').textContent = `${su + 1}. ${Q[su][0]}`; $('hJuz').textContent = `Juz ${jz + 1}`; $('hPage').textContent = `Side ${view}`;
+  $('hMode').textContent = mode === 'hifz' ? 'Hifz' : 'Tajwed';
+  $('pPrev').disabled = view <= 1; $('pNext').disabled = view >= PAGES.length;
   $('prev').disabled = cur <= 1; $('next').disabled = cur >= CUM[114];
   let ok = 0, kh = 0, ja = 0, n = 0;
   for (const id in RES) { n++; RES[id].out.forEach(x => { if (x.notes.some(z => z.severity === 'jali')) ja++; else if (x.notes.length) kh++; else ok++; }); }
@@ -558,7 +578,7 @@ async function start() {
   } catch (e) { st('Kunne ikke starte: ' + esc(e.message) + '. Genindlæs siden.'); return; }
   listening = true; rec = true; heardAny = 0;
   const t0 = Date.now();
-  $('mic').textContent = '■ Stop'; $('mic').classList.add('rec');
+  $('mic').classList.add('rec'); $('mic').setAttribute('aria-label', 'Stop optagelse');
   const tick = () => {
     if (!listening) return;
     const bar = `<span style="display:inline-block;vertical-align:middle;width:70px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-inline-end:8px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%;background:var(--ok)"></i></span>`;
@@ -573,7 +593,7 @@ async function stop() {
   listening = false; rec = false; clearInterval(timer);
   try { srcN.disconnect(); node.disconnect(); } catch (e) {}
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  $('mic').textContent = '● Start'; $('mic').classList.remove('rec');
+  $('mic').classList.remove('rec'); $('mic').setAttribute('aria-label', 'Start optagelse');
   st('');
   schedule(true); // det, man nåede at læse, bedømmes nu
 }
@@ -613,9 +633,11 @@ $('sura').onchange = () => go(CUM[+$('sura').value] + 1);
 $('from').onchange = () => go(CUM[+$('sura').value] + +$('from').value);
 $('prev').onclick = () => go(cur - 1);
 $('next').onclick = () => go(cur + 1);
+$('pPrev').onclick = () => { if (view > 1) go(PAGES[view - 2]); };
+$('pNext').onclick = () => { if (view < PAGES.length) go(PAGES[view]); };
 $('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); saveRes(); } for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; st(''); render(); };
 $('infoB').onclick = () => $('info').showModal();
-$('menuB').onclick = () => $('menu').showModal(); $('menuX').onclick = () => $('menu').close();
+$('menuB').onclick = $('hdr').onclick = () => $('menu').showModal(); $('menuX').onclick = () => $('menu').close();
 $('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); };
 ['juz', 'sura', 'from'].forEach(k => $(k).addEventListener('change', () => setTimeout(() => $('menu').close(), 150)));
 function setMode(m, quiet) {
@@ -624,8 +646,9 @@ function setMode(m, quiet) {
   history.replaceState(null, '', '?m=' + m);
   if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; if (trk) { trk.mode = m; restoreRes(); trk.setVerse(cur); syncRes(); } save(); render(); st(''); }
 }
-$('mTaj').onclick = () => setMode('tajwed');
-$('mHifz').onclick = () => setMode('hifz');
+$('mTaj').onclick = () => { setMode('tajwed'); $('menu').close(); };
+$('mHifz').onclick = () => { setMode('hifz'); $('menu').close(); };
+$('reset').addEventListener('click', () => $('menu').close());
 $('info').onclick = e => { if (e.target === $('info')) $('info').close(); };
 
 load().catch(e => st('Kunne ikke hente teksten: ' + esc(e.message)));
