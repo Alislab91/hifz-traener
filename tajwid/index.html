@@ -257,7 +257,15 @@ let mode = new URLSearchParams(location.search).get('m') === 'tajwed' ? 'tajwed'
 const HIDE = { hifz: true, tajwed: false };
 const st = h => { $('state').innerHTML = h; };
 const prog = f => { $('prog').hidden = f == null; if (f != null) $('prog').firstElementChild.style.width = Math.round(f * 100) + '%'; };
-function pageOf(id) { let lo = 0, hi = PAGES.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (PAGES[m] <= id) lo = m; else hi = m - 1; } return lo + 1; }
+// sider fra mushaf.json (Madina-mushaffen): et vers hører til siden, hvor det begynder
+let PS = null, VPAGE = null;
+function prepMush() {
+  PS = []; VPAGE = {};
+  MUSH.forEach((rows, p) => { let first = null, last = null; for (const r of rows) if (Array.isArray(r)) { if (!first) first = r; last = r; if (r[1] === 0 && VPAGE[r[0]] == null) VPAGE[r[0]] = p + 1; } PS.push({ a: first[0], b: last[0], first }); });
+  PS.forEach((x, i) => { const n = PS[i + 1]; x.end = n ? n.first[0] + ':' + n.first[1] : null; x.b = n ? (n.first[1] > 0 ? n.first[0] : n.first[0] - 1) : CUM[114]; }); // et vers uden egen linjestart (fx sidst på siden) kommer også med
+}
+function pageOf(id) {
+  if (VPAGE) { if (VPAGE[id]) return VPAGE[id]; let p = 1; PS.forEach((x, i) => { if (x.a <= id) p = i + 1; }); return p; } let lo = 0, hi = PAGES.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (PAGES[m] <= id) lo = m; else hi = m - 1; } return lo + 1; }
 const suOf = id => { let s = 0; while (CUM[s + 1] < id) s++; return s; };
 const save = () => { try { const o = JSON.parse(localStorage.getItem('tajwid') || '{}'); o.id = cur; o.tj = tj; o.mode = mode; o['hide_' + mode] = hide; localStorage.setItem('tajwid', JSON.stringify(o)); } catch (e) {} };
 
@@ -271,7 +279,7 @@ async function load() {
   if (!new URLSearchParams(location.search).get('m') && saved.mode) mode = saved.mode;
   setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
   fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
-  try { MUSH = await (await fetch('mushaf.json')).json(); } catch (e) { MUSH = null; }
+  try { MUSH = await (await fetch('mushaf.json')).json(); prepMush(); } catch (e) { MUSH = null; PS = VPAGE = null; }
   if (document.fonts) document.fonts.ready.then(() => { if (MUSH) render(); });
   newTracker(); restoreRes(); syncRes();
   await go(saved.id || 1);
@@ -281,7 +289,7 @@ async function refOf(id) { const s = suOf(id); return (await getRef(s))[id - CUM
 
 // side med ord, som i hifz-appen
 async function buildPage(p) {
-  const a = PAGES[p - 1], b = p < PAGES.length ? PAGES[p] - 1 : CUM[114];
+  const a = PS ? PS[p - 1].a : PAGES[p - 1], b = PS ? PS[p - 1].b : p < PAGES.length ? PAGES[p] - 1 : CUM[114];
   const sus = new Set(); for (let id = a; id <= b; id++) sus.add(suOf(id));
   await Promise.all([...sus].map(getRef));
   words = [];
@@ -344,7 +352,9 @@ function render() {
   if (rows) rows.forEach((r, j) => { if (Array.isArray(r)) starts[r[0] + ':' + r[1]] = j; });
   const lines = rows ? rows.map(r => '') : null; let li = -1;
   const put = x => { if (lines) { if (li >= 0) lines[li] += x; } else html += x; };
+  const endKey = lines && PS && PS[view - 1] ? PS[view - 1].end : null;
   words.forEach((w, i) => {
+    if (lines && endKey === w.id + ':' + w.k) { if (open) { put('</span>'); open = 0; } li = -1; } // resten af verset står på næste side
     if (lines && starts[w.id + ':' + w.k] != null) { if (open) { put('</span>'); open = 0; } li = starts[w.id + ':' + w.k]; }
     else if (!lines && w.su >= 0 && i > 0) { if (open) { html += '</span>'; open = 0; } html += `<div class="sh">${esc(Q[w.su][0])}</div>`; }
     if (open !== w.id) { if (open) put('</span> '); put(`<span class="vs${w.id === cur ? ' ca' : ''}">`); open = w.id; }
