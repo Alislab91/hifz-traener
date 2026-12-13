@@ -157,9 +157,6 @@ dialog#menu .bar{margin:0}dialog#menu select{max-width:100%}
 #text.mus .ay{font-size:.62em;vertical-align:.15em}
 .pager.bot{margin:2px 0 0;font-size:12px}
 /* top: surah, juz, side; Hifz/Tajwed ligger i menuen */
-.hdr{flex:1;display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;font-size:14px;color:var(--mute);min-width:0;white-space:nowrap;overflow:hidden}
-.hdr b{color:var(--ink);font-weight:600;font-size:15px;direction:ltr;overflow:hidden;text-overflow:ellipsis}.hdr #hJuz,.hdr #hPage{flex:0 0 auto}
-.hdr i{margin-inline-start:auto;font-style:normal;font-size:12px;color:var(--acc);border:1px solid var(--acc);border-radius:8px;padding:1px 7px}
 dialog#menu .mode{margin:0 0 12px}
 dialog#menu #reset{width:100%;height:40px;margin-top:10px}
 /* nederst: « side, ‹ vers, lille rund optageknap (grøn = klar, rød = optager), › vers, » side */
@@ -177,19 +174,28 @@ html,body,button,.w,.ay{touch-action:manipulation} /* ingen zoom ved dobbelttryk
 .dot.off{background:var(--line);animation:none}
 .page{position:relative}.prog{position:absolute;left:10px;right:10px;bottom:2px;margin:0;height:3px}
 .lvl{display:inline-block;width:50px;height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-inline-start:8px}.lvl i{display:block;height:100%;background:var(--ok)}
+/* toppen: surah, juz, vers, øvelse */
+.top{display:flex;gap:5px;align-items:center;margin-bottom:6px}
+.top select{height:38px;min-width:0;font-size:14px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+#sura{flex:2.2 1 0}#juz{flex:1 1 0}#from{flex:0 0 54px}#modeSel{flex:1.1 1 0;color:var(--acc);font-weight:600}
+/* bunden: ⚙ og øje til højre, optageknap i midten, pile (frem) til venstre */
+.dock button.ic{flex:0 0 52px;max-width:52px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.dock #eyeB .sl{display:none}.dock #eyeB.off .sl{display:inline}.dock #eyeB.off{color:var(--mute)}
+.w.ht{color:var(--acc)!important}.w.ht *{color:inherit!important}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<div class="top"><button id="hdr" class="hdr" aria-haspopup="dialog"><b id="hSura"></b><span id="hJuz"></span><span id="hPage"></span><i id="hMode"></i></button><button id="menuB" class="tjb" aria-label="Menu" aria-haspopup="dialog">☰</button></div>
-<dialog id="menu"><button id="menuX" class="x" aria-label="Luk">✕</button><h3>Vælg og indstil</h3>
-<div class="mode" role="group" aria-label="Øvelse"><button id="mHifz" aria-pressed="false">Hifz (udenad)</button><button id="mTaj" aria-pressed="true">Tajwed</button></div>
+<div class="top">
+  <select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select>
+  <select id="juz" aria-label="Juz"><option value="">Juz</option></select>
+  <select id="from" aria-label="Vers"><option value="1">1</option></select>
+  <select id="modeSel" aria-label="Øvelse"><option value="hifz">Hifz</option><option value="tajwed">Tajwed</option></select>
+</div>
+<dialog id="menu"><button id="menuX" class="x" aria-label="Luk">✕</button><h3>Indstillinger</h3>
 <div class="bar">
-  <label class="f"><select id="juz" aria-label="Juz"><option value="">Vælg juz</option></select></label>
-  <label class="f"><select id="sura" aria-label="Surah" disabled><option>Indlæser…</option></select></label>
-  <label class="f"><select id="from" aria-label="Vers"><option value="1">1</option></select></label>
-  <div class="seg" role="group" aria-label="Visning"><button id="mHide" aria-pressed="false">Skjul tekst</button><button id="mShow" aria-pressed="true">Vis tekst</button></div>
+  <div class="seg" role="group" aria-label="Visning" hidden><button id="mHide" aria-pressed="false">Skjul tekst</button><button id="mShow" aria-pressed="true">Vis tekst</button></div>
   <button id="tjB" aria-pressed="false" class="tjb">Tajwed</button>
   <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
   <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
@@ -202,11 +208,11 @@ html,body,button,.w,.ay{touch-action:manipulation} /* ingen zoom ved dobbelttryk
   <div class="pager bot"><span id="pgInfo"></span><span class="state" id="state"></span></div>
   <div class="prog" id="prog" hidden><i></i></div>
   <nav class="dock" aria-label="Kontroller">
-    <button id="pPrev" class="ar2" aria-label="Forrige side">»</button>
-    <button id="prev" class="ar1" aria-label="Forrige vers">›</button>
+    <button id="menuB" class="ic" aria-label="Indstillinger" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button id="eyeB" class="ic" aria-label="Skjul/vis teksten"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M3 3l18 18"/></svg></button>
     <button id="mic" aria-label="Start optagelse"></button>
-    <button id="next" class="ar1" aria-label="Næste vers">‹</button>
-    <button id="pNext" class="ar2" aria-label="Næste side">«</button>
+    <button id="hintW" class="ar1" aria-label="Vis næste ord">‹</button>
+    <button id="hintV" class="ar2" aria-label="Vis hele verset">«</button>
   </nav>
 </div>
 
@@ -258,9 +264,9 @@ const save = () => { try { const o = JSON.parse(localStorage.getItem('tajwid') |
 async function load() {
   Q = await (await fetch('../quran.json')).json();
   Q.forEach(x => CUM.push(CUM[CUM.length - 1] + x[2].length));
-  $('sura').innerHTML = Q.map((s, i) => `<option value="${i}">${i + 1}. ${esc(s[1])} · ${esc(s[0])}</option>`).join('');
+  $('sura').innerHTML = Q.map((s, i) => `<option value="${i}">${i + 1}. ${esc(s[1])}</option>`).join('');
   $('sura').disabled = false;
-  $('juz').innerHTML = '<option value="">Vælg juz</option>' + JUZ.map((j, i) => `<option value="${i}">Juz ${i + 1} · fra ${j[0]}:${j[1]}</option>`).join('');
+  $('juz').innerHTML = '<option value="">Juz</option>' + JUZ.map((j, i) => `<option value="${i}">Juz ${i + 1}</option>`).join('');
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {}
   if (!new URLSearchParams(location.search).get('m') && saved.mode) mode = saved.mode;
   setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
@@ -332,7 +338,7 @@ function render() {
   let html = '';
   // hifz: kun ord læst rigtigt i rækkefølge kommer frem; kun det ord, man er nået til, kan blive rødt (uden at vise det)
   const pre = hifzPrefix();
-  const nx = nextWord();
+  const nx = Math.max(nextWord(), HINT[cur] || 0);
   let open = 0;
   const rows = MUSH && MUSH[view - 1], starts = {};
   if (rows) rows.forEach((r, j) => { if (Array.isArray(r)) starts[r[0] + ':' + r[1]] = j; });
@@ -344,7 +350,8 @@ function render() {
     if (open !== w.id) { if (open) put('</span> '); put(`<span class="vs${w.id === cur ? ' ca' : ''}">`); open = w.id; }
     let c = 'w';
     const r = byW[w.id] && byW[w.id][w.k];
-    if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja' : ' ok') : ' hd'; // fejl vises med rødt (ordet står der)
+    if (!r && w.k < (HINT[w.id] || 0)) c += ' ht'; // vist med pil-knapperne
+    else if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja' : ' ok') : ' hd'; // fejl vises med rødt (ordet står der)
     else if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
     else if (w.id >= cur) c += ' hd';
     if (w.id === cur) c += ' ca';
@@ -362,12 +369,8 @@ function render() {
   if (listening) requestAnimationFrame(() => keepVisible(false));
   $('text').classList.toggle('hide', hide); $('text').classList.toggle('tj', tj);
   const su = suOf(cur);
-  $('pgInfo').textContent = `Vers ${su + 1}:${cur - CUM[su]}`;
-  let jz = 0; JUZ.forEach((x, i) => { if (CUM[x[0] - 1] + x[1] <= PAGES[view - 1]) jz = i; });
-  $('hSura').textContent = `${su + 1}. ${Q[su][1]}`; $('hJuz').textContent = `Juz ${jz + 1}`; $('hPage').textContent = `Side ${view}`;
-  $('hMode').textContent = mode === 'hifz' ? 'Hifz' : 'Tajwed';
-  $('pPrev').disabled = view <= 1; $('pNext').disabled = view >= PAGES.length;
-  $('prev').disabled = cur <= 1; $('next').disabled = cur >= CUM[114];
+  $('pgInfo').textContent = `Side ${view} · vers ${su + 1}:${cur - CUM[su]}`;
+  $('eyeB').classList.toggle('off', hide); $('eyeB').setAttribute('aria-pressed', hide);
   let ok = 0, kh = 0, ja = 0, n = 0;
   for (const id in RES) { n++; RES[id].out.forEach(x => { if (x.notes.some(z => z.severity === 'jali')) ja++; else if (x.notes.length) kh++; else ok++; }); }
   showNotes();
@@ -638,24 +641,30 @@ $('sndB').onclick = () => { snd = !snd; $('sndB').setAttribute('aria-pressed', s
 $('juz').onchange = () => { const v = $('juz').value; if (v === '') return; const j = JUZ[+v]; go(CUM[j[0] - 1] + j[1]); };
 $('sura').onchange = () => go(CUM[+$('sura').value] + 1);
 $('from').onchange = () => go(CUM[+$('sura').value] + +$('from').value);
-$('prev').onclick = () => go(cur - 1);
-$('next').onclick = () => go(cur + 1);
-$('pPrev').onclick = () => { if (view > 1) go(PAGES[view - 2]); };
-$('pNext').onclick = () => { if (view < PAGES.length) go(PAGES[view]); };
-$('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); saveRes(); } for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; if (!rec) st(IDLE); render(); };
+const HINT = {}; // vers -> antal ord vist med pilene
+const nWords = id => words.filter(w => w.id === id).length;
+const verseDone = () => { const n = nWords(cur); return !hide || (HINT[cur] || 0) >= n || hifzPrefix() >= n; };
+// ‹ : vis næste ord (markeringen går et ord frem); « : vis hele verset, og er det allerede vist, gå til næste vers
+$('hintW').onclick = () => {
+  const n = nWords(cur), k = Math.max(nextWord(), HINT[cur] || 0);
+  if (k >= n) { if (cur < CUM[114]) go(cur + 1); return; }
+  HINT[cur] = k + 1; if (trk && trk.cur === cur) trk.next = Math.max(trk.next, k + 1); render();
+};
+$('hintV').onclick = () => { if (verseDone()) { if (cur < CUM[114]) go(cur + 1); return; } HINT[cur] = nWords(cur); render(); };
+$('eyeB').onclick = () => setHide(!hide);
+$('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); saveRes(); } for (const k in RES) delete RES[k]; for (const k in HINT) delete HINT[k]; tempo.length = 0; sel = -1; if (!rec) st(IDLE); render(); };
 $('infoB').onclick = () => { $('menu').close(); $('info').showModal(); };
 $('infoX').onclick = () => $('info').close();
-$('menuB').onclick = $('hdr').onclick = () => $('menu').showModal(); $('menuX').onclick = () => $('menu').close();
+$('menuB').onclick = () => $('menu').showModal(); $('menuX').onclick = () => $('menu').close();
 $('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); };
 ['juz', 'sura', 'from'].forEach(k => $(k).addEventListener('change', () => setTimeout(() => $('menu').close(), 150)));
 function setMode(m, quiet) {
-  mode = m; $('mHifz').setAttribute('aria-pressed', m === 'hifz'); $('mTaj').setAttribute('aria-pressed', m === 'tajwed');
+  mode = m; $('modeSel').value = m;
  document.title = m === 'hifz' ? 'Hifz' : 'Tajwed';
   history.replaceState(null, '', '?m=' + m);
   if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; if (trk) { trk.mode = m; restoreRes(); trk.setVerse(cur); syncRes(); } save(); render(); if (!rec) st(IDLE); }
 }
-$('mTaj').onclick = () => { setMode('tajwed'); $('menu').close(); };
-$('mHifz').onclick = () => { setMode('hifz'); $('menu').close(); };
+$('modeSel').onchange = () => setMode($('modeSel').value);
 $('reset').addEventListener('click', () => $('menu').close());
 $('info').onclick = e => { if (e.target === $('info')) $('info').close(); };
 
