@@ -279,7 +279,7 @@ async function load() {
   if (!new URLSearchParams(location.search).get('m') && saved.mode) mode = saved.mode;
   setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
   fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
-  try { MUSH = await (await fetch('mushaf.json')).json(); prepMush(); } catch (e) { MUSH = null; PS = VPAGE = null; }
+  try { MUSH = await (await fetch('mushaf.json?v=2')).json(); prepMush(); } catch (e) { MUSH = null; PS = VPAGE = null; }
   if (document.fonts) document.fonts.ready.then(() => { if (MUSH) render(); });
   newTracker(); restoreRes(); syncRes();
   await go(saved.id || 1);
