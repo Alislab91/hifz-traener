@@ -201,6 +201,10 @@ dialog#menu{width:min(440px,94vw)}
 .guide .cl{list-style:none;padding:0;margin:4px 0}.guide .cl li{display:flex;align-items:center;gap:10px;margin:6px 0}
 .guide .cl i{flex:0 0 42px;text-align:center;font-style:normal;border:1px solid var(--line);border-radius:6px;padding:2px 0}
 .guide .sm{font-size:12px;color:var(--mute)}.linkb{border:0;background:none;padding:0;height:auto;color:var(--acc);text-decoration:underline;font-size:12px}
+/* læste ord: kun farvet tekst (grøn = rigtigt, rød = fejl), ingen baggrund. Kun nuværende vers og ord har baggrund */
+#text .w.ok:not(.nx),#text .w.ja:not(.nx),#text .w.kh:not(.nx){background:none!important;box-shadow:none!important}
+#text .w.ok{color:var(--ok)!important}#text .w.ok *{color:inherit!important}
+#text .w.ja{color:var(--bad)!important}#text .w.kh{color:var(--skip)!important}
 </style>
 </head>
 <body>
