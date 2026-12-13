@@ -220,8 +220,8 @@ html,body,button,.w,.ay{touch-action:manipulation} /* ingen zoom ved dobbelttryk
 <div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
 <div class="note">
   <p><b>Hifz (udenad):</b> teksten er skjult, og ordene kommer frem, efterhånden som du læser dem rigtigt. Kun tydelige fejl tæller: forkert ord, bogstav eller vokal, eller et ord du springer over. Tajwed-regler (madd, ghunna osv.) giver ikke fejl her. <b>Tajwed:</b> alt bliver tjekket, også tajwed-reglerne.</p>
-  <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk “Start” én gang og recitér. Appen lytter hele tiden: når du holder en lille pause (ca. 1 sekund), tjekker den det, du har læst, mens du kan fortsætte. Ordene bliver farvet: grøn er fint, orange er en tajwed-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Når alle ord i verset er grønne, går appen selv videre til næste vers, så du bare kan fortsætte med at recitere. Ord du har læst rigtigt, forbliver grønne. Tryk “Stop”, når du er færdig.</p>
-  <p>Tryk på et andet vers på siden for at vælge det. “Forfra” sletter resultaterne.</p>
+  <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk på den grønne mikrofonknap én gang og recitér. Appen lytter hele tiden: når du holder en lille pause (ca. 1 sekund), tjekker den det, du har læst, mens du kan fortsætte. Ordene bliver farvet: grøn er fint, orange er en tajwed-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Når alle ord i verset er grønne, går appen selv videre til næste vers, så du bare kan fortsætte med at recitere. Ord du har læst rigtigt, forbliver grønne. Tryk “Stop”, når du er færdig.</p>
+  <p>Tryk på et andet vers på siden for at vælge det. “Forfra” i menuen ☰ sletter resultaterne.</p>
   <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server. Lyden sendes ingen steder hen. Stop helst ved waqf-tegnene, hvis du trækker vejret midt i et langt vers.</p>
   <p>Modellen kan tage fejl og erstatter ikke en lærer.</p>
   <p><a href="../klassisk.html">Gammel hifz-version (telefonens talegenkendelse)</a></p>
@@ -643,7 +643,8 @@ $('next').onclick = () => go(cur + 1);
 $('pPrev').onclick = () => { if (view > 1) go(PAGES[view - 2]); };
 $('pNext').onclick = () => { if (view < PAGES.length) go(PAGES[view]); };
 $('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); saveRes(); } for (const k in RES) delete RES[k]; tempo.length = 0; sel = -1; if (!rec) st(IDLE); render(); };
-$('infoB').onclick = () => $('info').showModal();
+$('infoB').onclick = () => { $('menu').close(); $('info').showModal(); };
+$('infoX').onclick = () => $('info').close();
 $('menuB').onclick = $('hdr').onclick = () => $('menu').showModal(); $('menuX').onclick = () => $('menu').close();
 $('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); };
 ['juz', 'sura', 'from'].forEach(k => $(k).addEventListener('change', () => setTimeout(() => $('menu').close(), 150)));
