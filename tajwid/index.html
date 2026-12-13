@@ -158,7 +158,7 @@ dialog#menu .bar{margin:0}dialog#menu select{max-width:100%}
 .pager.bot{margin:2px 0 0;font-size:12px}
 /* top: surah, juz, side; Hifz/Tajwed ligger i menuen */
 .hdr{flex:1;display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;font-size:14px;color:var(--mute);min-width:0;white-space:nowrap;overflow:hidden}
-.hdr b{color:var(--ink);font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis}.hdr #hJuz,.hdr #hPage{flex:0 0 auto}
+.hdr b{color:var(--ink);font-weight:600;font-size:15px;direction:ltr;overflow:hidden;text-overflow:ellipsis}.hdr #hJuz,.hdr #hPage{flex:0 0 auto}
 .hdr i{margin-inline-start:auto;font-style:normal;font-size:12px;color:var(--acc);border:1px solid var(--acc);border-radius:8px;padding:1px 7px}
 dialog#menu .mode{margin:0 0 12px}
 dialog#menu #reset{width:100%;height:40px;margin-top:10px}
@@ -362,7 +362,7 @@ function render() {
   const su = suOf(cur);
   $('pgInfo').textContent = `Vers ${su + 1}:${cur - CUM[su]}`;
   let jz = 0; JUZ.forEach((x, i) => { if (CUM[x[0] - 1] + x[1] <= PAGES[view - 1]) jz = i; });
-  $('hSura').textContent = `${su + 1}. ${Q[su][0]}`; $('hJuz').textContent = `Juz ${jz + 1}`; $('hPage').textContent = `Side ${view}`;
+  $('hSura').textContent = `${su + 1}. ${Q[su][1]}`; $('hJuz').textContent = `Juz ${jz + 1}`; $('hPage').textContent = `Side ${view}`;
   $('hMode').textContent = mode === 'hifz' ? 'Hifz' : 'Tajwed';
   $('pPrev').disabled = view <= 1; $('pNext').disabled = view >= PAGES.length;
   $('prev').disabled = cur <= 1; $('next').disabled = cur >= CUM[114];
