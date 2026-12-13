@@ -4,3 +4,7 @@ Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/
 Unmodified model file. Base encoder: tarteel-ai/whisper-base-ar-quran (Apache-2.0).
 core.js contains a JavaScript translation of imam.py from the same repository (Apache-2.0), with Danish messages.
 The reference files in ref/ were generated with quran-transcript 0.6.4 (MIT).
+
+hifz-v1-int8.onnx: fine-tuned from HisnLabs Tajweed v2 (Apache-2.0) on recordings from tarteel-ai/tlog
+(Tarteel user recitations, CC BY 4.0, https://huggingface.co/datasets/tarteel-ai/tlog), phoneme CTC head only,
+then 8-bit dynamically quantized. Used for Hifz mode.
