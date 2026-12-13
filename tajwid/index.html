@@ -183,6 +183,24 @@ html,body,button,.w,.ay{touch-action:manipulation}
 .dock button.ic{flex:0 0 52px;max-width:52px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--ink)}
 .dock #eyeB .sl{display:none}.dock #eyeB.off .sl{display:inline}.dock #eyeB.off{color:var(--mute)}
 .w.ht{color:var(--acc)!important}.w.ht *{color:inherit!important}
+/* indstillinger */
+dialog#menu{width:min(440px,94vw)}
+.set{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:6px}
+.set .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:#fff;text-align:left;width:100%;height:auto;border-radius:0;font:inherit;color:var(--ink)}
+.set .row:last-child{border-bottom:0}
+.set .tx{flex:1;display:flex;flex-direction:column;gap:3px}.set .tx b{font-size:16px;font-weight:600}.set .tx span{font-size:13px;line-height:1.4;color:var(--mute)}
+.set .lnk em{font-style:normal;font-size:22px;color:var(--mute)}
+.sw{flex:0 0 50px;width:50px;height:30px;padding:0;border-radius:15px;border:0;background:#d5dbda;position:relative;transition:background .2s}
+.sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.3);transition:left .2s}
+.sw[aria-pressed=true]{background:var(--acc)}.sw[aria-pressed=true] i{left:23px}
+.set .lg{display:none;flex-wrap:wrap;gap:4px 12px;padding:0 14px 12px;font-size:13px;color:var(--ink);border-bottom:1px solid var(--line)}
+.set .lg b{font-size:14px}
+.set:has(#tjB[aria-pressed=true]) .lg{display:flex}
+.guide h4{margin:16px 0 6px;font-size:15px;color:var(--acc)}.guide h4:first-child{margin-top:4px}
+.guide p,.guide li{font-size:14px;line-height:1.5}.guide ol{padding-inline-start:20px;margin:4px 0}
+.guide .cl{list-style:none;padding:0;margin:4px 0}.guide .cl li{display:flex;align-items:center;gap:10px;margin:6px 0}
+.guide .cl i{flex:0 0 42px;text-align:center;font-style:normal;border:1px solid var(--line);border-radius:6px;padding:2px 0}
+.guide .sm{font-size:12px;color:var(--mute)}.linkb{border:0;background:none;padding:0;height:auto;color:var(--acc);text-decoration:underline;font-size:12px}
 </style>
 </head>
 <body>
@@ -195,13 +213,14 @@ html,body,button,.w,.ay{touch-action:manipulation}
   <select id="modeSel" aria-label="Øvelse"><option value="hifz">Hifz</option><option value="tajwed">Tajwed</option></select>
 </div>
 <dialog id="menu"><button id="menuX" class="x" aria-label="Luk">✕</button><h3>Indstillinger</h3>
-<div class="bar">
-  <div class="seg" role="group" aria-label="Visning" hidden><button id="mHide" aria-pressed="false">Skjul tekst</button><button id="mShow" aria-pressed="true">Vis tekst</button></div>
-  <button id="tjB" aria-pressed="false" class="tjb">Tajwed</button>
-  <button id="sndB" aria-pressed="false" class="tjb">Lyd</button>
-  <button id="infoB" class="tjb" aria-label="Information" aria-haspopup="dialog">ⓘ</button>
+<div class="seg" role="group" aria-label="Visning" hidden><button id="mHide" aria-pressed="false">Skjul tekst</button><button id="mShow" aria-pressed="true">Vis tekst</button></div>
+<div class="set">
+  <div class="row"><div class="tx"><b>Tajwed-farver</b><span>Tajwed er reglerne for, hvordan Koranen udtales rigtigt: hvor lyden skal være nasal, hvor bogstaver smelter sammen, og hvor vokaler skal trækkes lange. Slår du det til, får bogstaverne farver efter reglerne.</span></div><button id="tjB" class="sw" role="switch" aria-pressed="false" aria-label="Tajwed-farver"><i></i></button></div>
+  <div class="lg"><span><b class="t-g">●</b> Ghunna (nasallyd)</span><span><b class="t-ik">●</b> Ikhfa (skjult n)</span><span><b class="t-dg">●</b> Idgham (sammensmeltning)</span><span><b class="t-dn">●</b> Idgham uden ghunna</span><span><b class="t-ib">●</b> Iqlab (n bliver m)</span><span><b class="t-q">●</b> Qalqala (eko)</span><span><b class="t-m4">●</b> Madd (lang vokal)</span></div>
+  <div class="row"><div class="tx"><b>Lyd ved fejl</b><span>Et kort bip, når et ord bliver læst forkert, så du opdager det uden at kigge.</span></div><button id="sndB" class="sw" role="switch" aria-pressed="false" aria-label="Lyd ved fejl"><i></i></button></div>
+  <button id="infoB" class="row lnk" aria-haspopup="dialog"><div class="tx"><b>Sådan bruger du appen</b><span>Hifz og Tajwed, knapperne og hvad farverne betyder.</span></div><em>›</em></button>
 </div>
-<button id="reset" class="tjb">Forfra: nulstil dette vers</button>
+<button id="reset" hidden></button>
 </dialog>
 
 <div class="page">
@@ -223,17 +242,37 @@ html,body,button,.w,.ay{touch-action:manipulation}
 <dialog id="pop"><button id="popX" class="x" aria-label="Luk">✕</button><div id="popB"></div><button id="popS" class="tjb">🔊 Hør ordet</button></dialog>
 
 
-<dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Information</h3>
-<div class="legend" id="legend"><span><b class="t-g">■</b> Ghunna</span><span><b class="t-ik">■</b> Ikhfa'a</span><span><b class="t-dg">■</b> Idgham</span><span><b class="t-dn">■</b> Idgham uden ghunna</span><span><b class="t-ib">■</b> Iqlab</span><span><b class="t-q">■</b> Qalqala</span><span><b class="t-m4">■</b> Madd munfasil</span><span><b class="t-m5">■</b> Madd muttasil</span><span><b class="t-m6">■</b> Madd lazim</span></div>
-<div class="note">
-  <p><b>Hifz (udenad):</b> teksten er skjult, og ordene kommer frem, efterhånden som du læser dem rigtigt. Kun tydelige fejl tæller: forkert ord, bogstav eller vokal, eller et ord du springer over. Tajwed-regler (madd, ghunna osv.) giver ikke fejl her. <b>Tajwed:</b> alt bliver tjekket, også tajwed-reglerne.</p>
-  <p><b>Sådan:</b> det markerede vers er det, du skal recitere. Tryk på den grønne mikrofonknap én gang og recitér. Appen lytter hele tiden: når du holder en lille pause (ca. 1 sekund), tjekker den det, du har læst, mens du kan fortsætte. Ordene bliver farvet: grøn er fint, orange er en tajwed-bemærkning (madd, ghunna, qalqala, ikhfa, iqlab, idgham), rød er en tydelig fejl (forkert bogstav eller vokal, eller et ord der mangler). Tryk på et ord for at se bemærkningen. Når alle ord i verset er grønne, går appen selv videre til næste vers, så du bare kan fortsætte med at recitere. Ord du har læst rigtigt, forbliver grønne. Tryk “Stop”, når du er færdig.</p>
-  <p>Tryk på et andet vers på siden for at vælge det. “Forfra” i menuen ☰ sletter resultaterne.</p>
-  <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server. Lyden sendes ingen steder hen. Stop helst ved waqf-tegnene, hvis du trækker vejret midt i et langt vers.</p>
-  <p>Modellen kan tage fejl og erstatter ikke en lærer.</p>
-  <p><a href="../klassisk.html">Gammel hifz-version (telefonens talegenkendelse)</a></p>
-  <p><button id="fileB" type="button" style="height:36px;font-size:14px">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden></p>
-  <p>Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwed-farver fra @quran.ws/tajwid-annotations (CC BY 4.0). Side- og linjeinddeling som i Madina-mushaffen (Quran.com, via zonetecde/mushaf-layout).</p>
+<dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Sådan bruger du appen</h3>
+<div class="note guide">
+  <h4>To måder at øve på</h4>
+  <p><b>Hifz (udenad)</b> er til at øve det, du kan udenad. Teksten er skjult, og ordene kommer frem, efterhånden som du læser dem rigtigt. Kun tydelige fejl tæller: et forkert ord, et forkert bogstav eller en forkert vokal, eller et ord du springer over.</p>
+  <p><b>Tajwed</b> er reglerne for, hvordan Koranen skal udtales rigtigt, fx hvor lyden er nasal (ghunna), hvor bogstaver smelter sammen (idgham), og hvor vokaler trækkes lange (madd). I Tajwed-tilstand står teksten fremme, og appen tjekker også disse regler.</p>
+  <p>Du skifter mellem de to i menuen øverst til højre.</p>
+  <h4>Sådan gør du</h4>
+  <ol>
+    <li>Vælg surah, juz eller vers øverst, eller bladr ved at trække i siden.</li>
+    <li>Tryk på den grønne mikrofonknap og læs det markerede vers. Knappen bliver rød, mens appen lytter.</li>
+    <li>Appen følger med, mens du læser, og går selv videre til næste vers. Læser du et vers forfra, følger den med tilbage.</li>
+  </ol>
+  <h4>Farverne</h4>
+  <ul class="cl">
+    <li><i style="background:var(--okbg);color:var(--ok)">ord</i> Grøn: læst rigtigt.</li>
+    <li><i style="background:var(--badbg);color:var(--bad)">ord</i> Rød: en fejl. Tryk på ordet for at se, hvad der var galt, og høre det læst rigtigt.</li>
+    <li><i style="background:#c9e2dd">ord</i> Det ord, du er nået til.</li>
+  </ul>
+  <h4>Knapperne nederst</h4>
+  <ul class="cl">
+    <li><i>⚙</i> Indstillinger: tajwed-farver og lyd ved fejl.</li>
+    <li><i>👁</i> Vis eller skjul teksten.</li>
+    <li><i>‹</i> Vis næste ord, hvis du sidder fast.</li>
+    <li><i>«</i> Vis hele verset. Tryk igen for at gå til næste vers.</li>
+  </ul>
+  <p>Tryk på et ord for at høre det. Tryk på et andet vers for at vælge det.</p>
+  <h4>Godt at vide</h4>
+  <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server, og lyden sendes ingen steder hen. Modellen kan tage fejl og erstatter ikke en lærer.</p>
+  <p class="sm"><a href="../klassisk.html">Gammel hifz-version</a> · <button id="fileB" type="button" class="linkb">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden></p>
+  <div class="legend" id="legend" hidden></div>
+  <p class="sm">Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwed-farver fra @quran.ws/tajwid-annotations (CC BY 4.0). Side- og linjeinddeling som i Madina-mushaffen (Quran.com, via zonetecde/mushaf-layout).</p>
 </div>
 </dialog>
 </div>
