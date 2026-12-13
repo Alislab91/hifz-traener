@@ -218,6 +218,7 @@ dialog#menu{width:min(440px,94vw)}
   <div class="row"><div class="tx"><b>Tajwed-farver</b><span>Tajwed er reglerne for, hvordan Koranen udtales rigtigt: hvor lyden skal være nasal, hvor bogstaver smelter sammen, og hvor vokaler skal trækkes lange. Slår du det til, får bogstaverne farver efter reglerne.</span></div><button id="tjB" class="sw" role="switch" aria-pressed="false" aria-label="Tajwed-farver"><i></i></button></div>
   <div class="lg"><span><b class="t-g">●</b> Ghunna (nasallyd)</span><span><b class="t-ik">●</b> Ikhfa (skjult n)</span><span><b class="t-dg">●</b> Idgham (sammensmeltning)</span><span><b class="t-dn">●</b> Idgham uden ghunna</span><span><b class="t-ib">●</b> Iqlab (n bliver m)</span><span><b class="t-q">●</b> Qalqala (eko)</span><span><b class="t-m4">●</b> Madd (lang vokal)</span></div>
   <div class="row"><div class="tx"><b>Lyd ved fejl</b><span>Et kort bip, når et ord bliver læst forkert, så du opdager det uden at kigge.</span></div><button id="sndB" class="sw" role="switch" aria-pressed="false" aria-label="Lyd ved fejl"><i></i></button></div>
+  <button id="saveB" class="row lnk"><div class="tx"><b>Del min seneste optagelse</b><span>Gemmer det, appen hørte de sidste minutter, som en lydfil, så du kan sende den til Claude, hvis appen giver forkerte fejl.</span></div><em>›</em></button>
   <button id="infoB" class="row lnk" aria-haspopup="dialog"><div class="tx"><b>Sådan bruger du appen</b><span>Hifz og Tajwed, knapperne og hvad farverne betyder.</span></div><em>›</em></button>
 </div>
 <button id="reset" hidden></button>
@@ -604,7 +605,7 @@ function onBlock(d) {
   let e = 0; for (let k = 0; k < d.length; k++) e += d[k] * d[k];
   lvl = Math.sqrt(e / d.length);
   let x, ev;
-  try { x = rs.push(d); if (!x.length) return; trk.push(x); ev = vad.push(x); }
+  try { x = rs.push(d); if (!x.length) return; trk.push(x); keepRec(x); ev = vad.push(x); }
   catch (e) { console.error(e); st('Fejl i lyden: ' + esc(e.message)); return; }
   if (vad.on) heardAny = Date.now();
   if (ev === 'end') schedule(true);
@@ -614,7 +615,7 @@ async function start() {
   loadModel();
   try {
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); // rå lyd: telefonens støjfilter forvrænger udtalen
     if (AC) { try { AC.close(); } catch (e) {} }
     AC = new (window.AudioContext || window.webkitAudioContext)();
     await AC.resume();
@@ -702,6 +703,19 @@ $('hintW').onclick = () => {
 };
 $('hintV').onclick = () => { if (verseDone()) { if (cur < CUM[114]) go(cur + 1); return; } HINT[cur] = nWords(cur); render(); };
 $('eyeB').onclick = () => setHide(!hide);
+// gem det appen hørte (16 kHz), højst 5 minutter
+const RECB = []; let recN = 0;
+function keepRec(x) { RECB.push(new Float32Array(x)); recN += x.length; while (recN > 16000 * 300 && RECB.length > 1) recN -= RECB.shift().length; }
+$('saveB').onclick = async () => {
+  if (!recN) { st('Der er ingen optagelse endnu. Tryk på mikrofonen og læs først.'); $('menu').close(); return; }
+  const n = recN, b = new DataView(new ArrayBuffer(44 + n * 2)); const ws = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+  ws(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); ws(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 16000, true); b.setUint32(28, 32000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); ws(36, 'data'); b.setUint32(40, n * 2, true);
+  let o = 44; for (const c of RECB) for (let i = 0; i < c.length; i++, o += 2) b.setInt16(o, Math.max(-1, Math.min(1, c[i])) * 32767, true);
+  const su = suOf(cur), name = `hifz-${su + 1}-${cur - CUM[su]}-${new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '')}.wav`;
+  const f = new File([b.buffer], name, { type: 'audio/wav' });
+  try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+};
 // bladr som i en bog: træk mod højre = næste side (Koranen læses fra højre mod venstre), mod venstre = forrige side
 {
   let sx = 0, sy = 0, st0 = 0, on = false;
