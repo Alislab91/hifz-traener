@@ -164,6 +164,7 @@ dialog#menu .mode{margin:0 0 12px}
 dialog#menu #reset{width:100%;height:40px;margin-top:10px}
 /* nederst: « side, ‹ vers, lille rund optageknap (grøn = klar, rød = optager), › vers, » side */
 .dock{gap:10px;align-items:center;direction:rtl} /* som i mushaffen: frem = mod venstre */
+html,body,button,.w,.ay{touch-action:manipulation} /* ingen zoom ved dobbelttryk (iOS) */
 .dock button{direction:ltr} /* ellers spejles ‹ › « » i rtl */
 .dock button.ar1,.dock button.ar2{flex:0 0 52px;max-width:52px;height:44px;padding:0;font-size:24px;line-height:1}
 .dock button.ar2{font-size:22px;letter-spacing:-1px}
