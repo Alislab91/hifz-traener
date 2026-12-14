@@ -221,6 +221,7 @@ dialog#menu{width:min(440px,94vw)}
 <div class="set">
   <div class="row"><div class="tx"><b>Tajwed-farver</b><span>Tajwed er reglerne for, hvordan Koranen udtales rigtigt: hvor lyden skal være nasal, hvor bogstaver smelter sammen, og hvor vokaler skal trækkes lange. Slår du det til, får bogstaverne farver efter reglerne.</span></div><button id="tjB" class="sw" role="switch" aria-pressed="false" aria-label="Tajwed-farver"><i></i></button></div>
   <div class="lg"><span><b class="t-g">●</b> Ghunna (nasallyd)</span><span><b class="t-ik">●</b> Ikhfa (skjult n)</span><span><b class="t-dg">●</b> Idgham (sammensmeltning)</span><span><b class="t-dn">●</b> Idgham uden ghunna</span><span><b class="t-ib">●</b> Iqlab (n bliver m)</span><span><b class="t-q">●</b> Qalqala (eko)</span><span><b class="t-m4">●</b> Madd (lang vokal)</span></div>
+  <div class="row"><div class="tx"><b>Ny Hifz-model</b><span>Trænet på optagelser fra almindelige læsere, så den giver langt færre falske fejl på almindelige stemmer. Slå fra for at bruge den gamle model. Tajwed bruger altid den oprindelige model.</span></div><button id="newMB" class="sw" role="switch" aria-pressed="true" aria-label="Ny Hifz-model"><i></i></button></div>
   <div class="row"><div class="tx"><b>Lyd ved fejl</b><span>Et kort bip, når et ord bliver læst forkert, så du opdager det uden at kigge.</span></div><button id="sndB" class="sw" role="switch" aria-pressed="false" aria-label="Lyd ved fejl"><i></i></button></div>
   <button id="saveB" class="row lnk"><div class="tx"><b>Del min seneste optagelse</b><span>Gemmer det, appen hørte de sidste minutter, som en lydfil, så du kan sende den til Claude, hvis appen giver forkerte fejl.</span></div><em>›</em></button>
   <button id="infoB" class="row lnk" aria-haspopup="dialog"><div class="tx"><b>Sådan bruger du appen</b><span>Hifz og Tajwed, knapperne og hvad farverne betyder.</span></div><em>›</em></button>
@@ -295,6 +296,8 @@ const JUZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,
 const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
 const isText = t => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
 let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
+let oldM = false, modelF = '';
+const modelFile = () => (mode === 'hifz' && !oldM) ? 'model/hifz-v2-int8.onnx' : 'model/model-int8.onnx';
 let sess = null, modelP = null, rec = false, sel = -1;
 const RES = {}; // vers-id -> {out, heard, ref}
 const tempo = [];
@@ -312,7 +315,7 @@ function prepMush() {
 function pageOf(id) {
   if (VPAGE) { if (VPAGE[id]) return VPAGE[id]; let p = 1; PS.forEach((x, i) => { if (x.a <= id) p = i + 1; }); return p; } let lo = 0, hi = PAGES.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (PAGES[m] <= id) lo = m; else hi = m - 1; } return lo + 1; }
 const suOf = id => { let s = 0; while (CUM[s + 1] < id) s++; return s; };
-const save = () => { try { const o = JSON.parse(localStorage.getItem('tajwid') || '{}'); o.id = cur; o.tj = tj; o.mode = mode; o['hide_' + mode] = hide; localStorage.setItem('tajwid', JSON.stringify(o)); } catch (e) {} };
+const save = () => { try { const o = JSON.parse(localStorage.getItem('tajwid') || '{}'); o.id = cur; o.tj = tj; o.mode = mode; o.oldM = oldM; o['hide_' + mode] = hide; localStorage.setItem('tajwid', JSON.stringify(o)); } catch (e) {} };
 
 async function load() {
   Q = await (await fetch('../quran.json')).json();
@@ -322,6 +325,7 @@ async function load() {
   $('juz').innerHTML = '<option value="">Juz</option>' + JUZ.map((j, i) => `<option value="${i}">Juz ${i + 1}</option>`).join('');
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {}
   if (!new URLSearchParams(location.search).get('m') && saved.mode) mode = saved.mode;
+  oldM = !!saved.oldM; $('newMB').setAttribute('aria-pressed', !oldM);
   setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
   fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
   try { MUSH = await (await fetch('mushaf.json?v=2')).json(); prepMush(); } catch (e) { MUSH = null; PS = VPAGE = null; }
@@ -492,10 +496,13 @@ $('notes').onclick = e => { const li = e.target.closest('li[data-k]'); if (!li) 
 
 // ---------- model ----------
 function loadModel() {
-  if (modelP) return modelP;
+  const f = modelFile();
+  if (modelP && modelF === f) return modelP;
+  if (modelP) { try { sess && sess.worker && sess.worker.terminate(); } catch (e) {} modelP = null; sess = null; } // anden model til denne tilstand
+  modelF = f;
   modelP = (async () => {
     modelNote = 'Henter model (23 MB)…'; st(modelNote); prog(0);
-    const res = await fetch('model/model-int8.onnx');
+    const res = await fetch(f);
     const total = +res.headers.get('content-length') || 23173931;
     const rd = res.body.getReader(); const parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; prog(Math.min(1, got / total)); }
@@ -533,7 +540,7 @@ function loadModel() {
     modelNote = ''; prog(null); if (!rec) st(IDLE);
     return sess;
   })();
-  modelP.catch(e => { modelP = null; modelNote = ''; prog(null); st('Kunne ikke hente modellen: ' + esc(e.message)); });
+  modelP.catch(e => { modelP = null; modelF = ''; modelNote = ''; prog(null); st('Kunne ikke hente modellen: ' + esc(e.message)); });
   return modelP;
 }
 
@@ -692,6 +699,7 @@ function setTj(v, quiet) { tj = v; $('tjB').setAttribute('aria-pressed', v); wor
 function setHide(h, quiet) { hide = h; $('mHide').setAttribute('aria-pressed', h); $('mShow').setAttribute('aria-pressed', !h); save(); if (!quiet) render(); }
 $('tjB').onclick = () => setTj(!tj);
 $('mHide').onclick = () => setHide(true); $('mShow').onclick = () => setHide(false);
+$('newMB').onclick = () => { oldM = !oldM; $('newMB').setAttribute('aria-pressed', !oldM); save(); if (mode === 'hifz' && !rec) loadModel(); };
 $('sndB').onclick = () => { snd = !snd; $('sndB').setAttribute('aria-pressed', snd); if (snd) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); beep(); } catch (e) {} } };
 $('juz').onchange = () => { const v = $('juz').value; if (v === '') return; const j = JUZ[+v]; go(CUM[j[0] - 1] + j[1]); };
 $('sura').onchange = () => go(CUM[+$('sura').value] + 1);
