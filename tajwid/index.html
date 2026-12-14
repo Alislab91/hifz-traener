@@ -297,7 +297,7 @@ const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
 const isText = t => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
 let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
 let oldM = false, modelF = '';
-const modelFile = () => (mode === 'hifz' && !oldM) ? 'model/hifz-v1-int8.onnx' : 'model/model-int8.onnx';
+const modelFile = () => (mode === 'hifz' && !oldM) ? 'model/hifz-v2-int8.onnx' : 'model/model-int8.onnx';
 let sess = null, modelP = null, rec = false, sel = -1;
 const RES = {}; // vers-id -> {out, heard, ref}
 const tempo = [];
