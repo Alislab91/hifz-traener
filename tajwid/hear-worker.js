@@ -1,5 +1,5 @@
 // Modellen kører her, i baggrunden, så siden ikke fryser, mens der lyttes.
-importScripts('ort/ort.wasm.min.js', 'core.js');
+importScripts('ort/ort.wasm.min.js', 'core.js?v=3');
 let sess = null;
 const run = async (mel, T) => {
   const o = await sess.run({ mel: new ort.Tensor('float32', mel, [1, 80, T]), riwaya: new ort.Tensor('int64', BigInt64Array.from([0n]), [1]) });

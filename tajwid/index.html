@@ -284,8 +284,8 @@ dialog#menu{width:min(440px,94vw)}
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js"></script>
-<script src="track.js"></script>
+<script src="core.js?v=3"></script>
+<script src="track.js?v=3"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -518,7 +518,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=3'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
