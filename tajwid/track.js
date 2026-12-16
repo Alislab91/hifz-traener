@@ -262,14 +262,18 @@ class Tracker {
     if (le === last) sub.spans[sub.spans.length - 1][1] = sub.phonemes.length;
     const ref = C.join([[sub, s]]);
     if (times.length === H.length) times = times.concat([times[times.length - 1] + 0.1]);
-    let out = C.listen(ref, H.join(''), probs, times, { tempo: this.o.tempo || [], minProb: 0.3, minProbJali: 0.7 });
+    let out = C.listen(ref, H.join(''), probs, times, { tempo: this.o.tempo || [], minProb: 0.3, minProbJali: this.o.minJ ?? (this.mode === 'hifz' ? HIFZ_MINJ : 0.7), tightJali: this.mode === 'hifz' && this.o.tight !== false });
     const V = this.verse(id);
     for (const x of out) {
       const k = x.index; if (k < sJ || k > eJ) continue;
       if (V.passed.has(k)) continue;
       let y = x;
-      if (this.mode === 'hifz') { const notes = x.notes.filter(n => hifzErr(n, (final && k === eJ) || x.stop || k === nW - 1)); y = Object.assign({}, x, { notes, ok: !notes.length, madd: [] }); }
-      V.w[k] = y; if (y.ok) V.passed.add(k);
+      if (this.mode === 'hifz') {
+        const notes = x.notes.filter(n => hifzErr(n, (final && k === eJ) || x.stop || k === nW - 1));
+        if (k === nW - 1 && (final || x.stop) && this.o.stopVowel !== false && !notes.some(n => n.rule === 'vowel')) { const sv = stopVowel(aya.w[k], H, probs); if (sv) notes.push(sv); }
+        y = Object.assign({}, x, { notes, ok: !notes.length, madd: [] });
+      }
+      V.w[k] = y; if (y.ok && !(this.mode === 'hifz' && x.doubt && !final)) V.passed.add(k); // usikkert godkendt: et senere vindue må stadig finde fejlen
       const tk = tOf && tOf(k); if (tk != null) V.t[k] = tk;
     }
     V.heard = H.join(''); V.ref = ref;
@@ -278,6 +282,25 @@ class Tracker {
 }
 // hifz tæller kun ord-fejl: forkert bogstav eller vokal, et manglende ord. Ikke madd-længde, shadda osv.,
 // og ikke hvordan sidste ord udtales ved et stop (waqf: ة→ه, tanwin→alif, vokalen falder væk).
+// sidste ord i verset: ved stop (waqf) må vokalen falde væk, men udtaler man en vokal, skal det være den rigtige (fx ٱلْمِيزَانَ, ikke ٱلْمِيزَانُ)
+function stopVowel(word, H, probs) {
+  const m = [...String(word).normalize('NFC')].filter(c => /[\u0621-\u064A\u064B-\u0650]/.test(c));
+  let li = -1; for (let i = m.length - 1; i >= 0; i--) if (/[\u0621-\u064A]/.test(m[i])) { li = i; break; }
+  if (li < 0) return null;
+  const L = m[li], d = m.slice(li + 1);
+  if ('اىةءأإآ'.includes(L) || d.includes('\u064B')) return null; // alif, ta marbuta, hamza, tanwin fath: ændres ved waqf
+  const exp = d.includes('\u064E') ? 'َ' : d.includes('\u064F') || d.includes('\u064C') ? 'ُ' : d.includes('\u0650') || d.includes('\u064D') ? 'ِ' : null;
+  if (!exp) return null;
+  for (let i = H.length - 2; i >= Math.max(0, H.length - 7); i--) {
+    if (H[i] === L && 'َُِ'.includes(H[i + 1]) && (!probs || !probs.length || (probs[i + 1] ?? 1) >= 0.8)) {
+      if (H[i + 1] === exp) return null;
+      const nm = { 'َ': ['فتحة', 'fatha (a)'], 'ُ': ['ضمة', 'damma (u)'], 'ِ': ['كسرة', 'kasra (i)'] };
+      return { rule: 'vowel', severity: 'jali', expected: exp, heard: H[i + 1], pos: null, msg: { da: `Forkert vokal til sidst: ${nm[H[i + 1]][1]} i stedet for ${nm[exp][1]}.`, ar: `حركة خاطئة في آخر الكلمة: ${nm[H[i + 1]][0]} بدل ${nm[exp][0]}` } };
+    }
+  }
+  return null;
+}
+const HIFZ_MINJ = 0.7; // hifz: en tydelig ordfejl tæller, også når modellen ikke er helt sikker på nabo-lydene
 const MARK = new Set(['ڇ', 'ـ', 'ۜ', 'ؙ', '۪', 'ٲ']);
 const SOFT = new Set(['ا', 'ه', 'ۥ', 'ۦ', 'ء', 'َ', 'ُ', 'ِ', 'ت', 'ن']);
 function hifzErr(n, atStop) {

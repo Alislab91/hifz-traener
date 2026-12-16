@@ -292,8 +292,9 @@ function listen(ref, heardStr, probs, times, opt = {}) {
     const seg = probs.slice(Math.max(0, hs - 1), Math.min(probs.length, he + 1));
     return seg.length > 0 && Math.min(...seg) < (thr ?? minProb);
   };
+  const doubt = ref.words.map(() => false); // en mulig fejl, som modellen var for usikker på til at melde
   const add = (w, rule, sev, exp, got, kind, k = {}) => {
-    if (unsure(span[0], span[1])) return;
+    if (unsure(span[0], span[1])) { if (sev === 'jali') doubt[w] = true; return; }
     notes[w].push({ rule, severity: sev, expected: exp, heard: got, pos, msg: msg(kind, k) });
   };
   const count = (arr, a, z, c) => { let n = 0; for (let i = Math.max(0, a); i < Math.min(arr.length, z); i++) if (arr[i] === c) n++; return n; };
@@ -352,7 +353,7 @@ function listen(ref, heardStr, probs, times, opt = {}) {
     if (i1 < ONSET) continue;
     const ec = stripLen(exp), gc = stripLen(got);
     if (ec === gc) continue;
-    if (unsure(j1, j2, jaliThr)) continue;
+    if (opt.tightJali ? (j2 > j1 && Math.min(...probs.slice(j1, j2)) < jaliThr) : unsure(j1, j2, jaliThr)) { doubt[w] = true; continue; } // tightJali: kun de hørte fonemer selv, ikke naboerne
     if (tag === 'replace' && ec.length === 1 && gc.length === 1 && HARAKAT.has(ec) && HARAKAT.has(gc)) {
       notes[w].push({ rule: 'vowel', severity: 'jali', expected: exp, heard: got, pos: i1,
         msg: msg('vowel', { want: { ar: VOWEL[ec][0], da: VOWEL[ec][1] }, heard: { ar: VOWEL[gc][0], da: VOWEL[gc][1] } }) });
@@ -382,7 +383,7 @@ function listen(ref, heardStr, probs, times, opt = {}) {
     }
   }
   const idx = ref.index || ref.words.map((_, k) => k), ends = ref.ends || [];
-  return ref.words.map((w, k) => ({ word: w, index: idx[k], stop: ends.slice(0, -1).includes(k), ok: !notes[k].length, notes: notes[k], madd: maddHeard[k] }));
+  return ref.words.map((w, k) => ({ word: w, index: idx[k], stop: ends.slice(0, -1).includes(k), ok: !notes[k].length, doubt: doubt[k] && !notes[k].length, notes: notes[k], madd: maddHeard[k] }));
 }
 
 const api = { PHONEMES, logMel, hear, distance, editops, opcodes, recited, listen, decodeSeg, join, SR };
