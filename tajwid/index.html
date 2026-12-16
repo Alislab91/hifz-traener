@@ -222,6 +222,7 @@ dialog#menu{width:min(440px,94vw)}
   <div class="row"><div class="tx"><b>Tajwed-farver</b><span>Tajwed er reglerne for, hvordan Koranen udtales rigtigt: hvor lyden skal være nasal, hvor bogstaver smelter sammen, og hvor vokaler skal trækkes lange. Slår du det til, får bogstaverne farver efter reglerne.</span></div><button id="tjB" class="sw" role="switch" aria-pressed="false" aria-label="Tajwed-farver"><i></i></button></div>
   <div class="lg"><span><b class="t-g">●</b> Ghunna (nasallyd)</span><span><b class="t-ik">●</b> Ikhfa (skjult n)</span><span><b class="t-dg">●</b> Idgham (sammensmeltning)</span><span><b class="t-dn">●</b> Idgham uden ghunna</span><span><b class="t-ib">●</b> Iqlab (n bliver m)</span><span><b class="t-q">●</b> Qalqala (eko)</span><span><b class="t-m4">●</b> Madd (lang vokal)</span></div>
   <div class="row"><div class="tx"><b>Ny Hifz-model</b><span>Trænet på optagelser fra almindelige læsere, så den giver langt færre falske fejl på almindelige stemmer. Slå fra for at bruge den gamle model. Tajwed bruger altid den oprindelige model.</span></div><button id="newMB" class="sw" role="switch" aria-pressed="true" aria-label="Ny Hifz-model"><i></i></button></div>
+  <div class="row"><div class="tx"><b>Streng kontrol (Hifz)</b><span>Markerer alle fejl, appen hører, også når den ikke er helt sikker. Fanger flere rigtige fejl, men giver af og til et rødt ord, selvom du læste rigtigt. Slå fra for færre falske fejl.</span></div><button id="strictB" class="sw" role="switch" aria-pressed="true" aria-label="Streng kontrol"><i></i></button></div>
   <div class="row"><div class="tx"><b>Lyd ved fejl</b><span>Et kort bip, når et ord bliver læst forkert, så du opdager det uden at kigge.</span></div><button id="sndB" class="sw" role="switch" aria-pressed="false" aria-label="Lyd ved fejl"><i></i></button></div>
   <button id="saveB" class="row lnk"><div class="tx"><b>Del min seneste optagelse</b><span>Gemmer det, appen hørte de sidste minutter, som en lydfil, så du kan sende den til Claude, hvis appen giver forkerte fejl.</span></div><em>›</em></button>
   <button id="infoB" class="row lnk" aria-haspopup="dialog"><div class="tx"><b>Sådan bruger du appen</b><span>Hifz og Tajwed, knapperne og hvad farverne betyder.</span></div><em>›</em></button>
@@ -284,8 +285,8 @@ dialog#menu{width:min(440px,94vw)}
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=3"></script>
-<script src="track.js?v=3"></script>
+<script src="core.js?v=4"></script>
+<script src="track.js?v=4"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -296,7 +297,8 @@ const JUZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,
 const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
 const isText = t => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
 let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
-let oldM = false, modelF = '';
+let oldM = false, strict = true, modelF = '';
+const strictO = () => strict ? { minP: 0, minJ: 0 } : { minP: undefined, minJ: undefined };
 const modelFile = () => (mode === 'hifz' && !oldM) ? 'model/hifz-v2-int8.onnx' : 'model/model-int8.onnx';
 let sess = null, modelP = null, rec = false, sel = -1;
 const RES = {}; // vers-id -> {out, heard, ref}
@@ -315,7 +317,7 @@ function prepMush() {
 function pageOf(id) {
   if (VPAGE) { if (VPAGE[id]) return VPAGE[id]; let p = 1; PS.forEach((x, i) => { if (x.a <= id) p = i + 1; }); return p; } let lo = 0, hi = PAGES.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (PAGES[m] <= id) lo = m; else hi = m - 1; } return lo + 1; }
 const suOf = id => { let s = 0; while (CUM[s + 1] < id) s++; return s; };
-const save = () => { try { const o = JSON.parse(localStorage.getItem('tajwid') || '{}'); o.id = cur; o.tj = tj; o.mode = mode; o.oldM = oldM; o['hide_' + mode] = hide; localStorage.setItem('tajwid', JSON.stringify(o)); } catch (e) {} };
+const save = () => { try { const o = JSON.parse(localStorage.getItem('tajwid') || '{}'); o.id = cur; o.tj = tj; o.mode = mode; o.oldM = oldM; o.strict = strict; o['hide_' + mode] = hide; localStorage.setItem('tajwid', JSON.stringify(o)); } catch (e) {} };
 
 async function load() {
   Q = await (await fetch('../quran.json')).json();
@@ -326,6 +328,7 @@ async function load() {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {}
   if (!new URLSearchParams(location.search).get('m') && saved.mode) mode = saved.mode;
   oldM = !!saved.oldM; $('newMB').setAttribute('aria-pressed', !oldM);
+  strict = saved.strict !== false; $('strictB').setAttribute('aria-pressed', strict);
   setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
   fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
   try { MUSH = await (await fetch('mushaf.json?v=2')).json(); prepMush(); } catch (e) { MUSH = null; PS = VPAGE = null; }
@@ -518,7 +521,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=3'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=4'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
@@ -553,7 +556,7 @@ async function toMono16k(buf) {
 }
 // ---------- sporing: hvor er læseren, og hvilke ord er læst rigtigt (track.js) ----------
 let trk = null, hearFn = null, modelNote = '', MUSH = null;
-function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], mode, id: cur, tempo }); }
+function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], mode, id: cur, tempo, ...strictO() }); }
 // resultaterne gemmes på telefonen, så farverne er der stadig, når siden åbnes igen
 const resKey = () => 'res_' + mode;
 function saveRes() {
@@ -699,6 +702,7 @@ function setTj(v, quiet) { tj = v; $('tjB').setAttribute('aria-pressed', v); wor
 function setHide(h, quiet) { hide = h; $('mHide').setAttribute('aria-pressed', h); $('mShow').setAttribute('aria-pressed', !h); save(); if (!quiet) render(); }
 $('tjB').onclick = () => setTj(!tj);
 $('mHide').onclick = () => setHide(true); $('mShow').onclick = () => setHide(false);
+$('strictB').onclick = () => { strict = !strict; $('strictB').setAttribute('aria-pressed', strict); if (trk) Object.assign(trk.o, strictO()); save(); };
 $('newMB').onclick = () => { oldM = !oldM; $('newMB').setAttribute('aria-pressed', !oldM); save(); if (mode === 'hifz' && !rec) loadModel(); };
 $('sndB').onclick = () => { snd = !snd; $('sndB').setAttribute('aria-pressed', snd); if (snd) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); beep(); } catch (e) {} } };
 $('juz').onchange = () => { const v = $('juz').value; if (v === '') return; const j = JUZ[+v]; go(CUM[j[0] - 1] + j[1]); };

@@ -262,7 +262,7 @@ class Tracker {
     if (le === last) sub.spans[sub.spans.length - 1][1] = sub.phonemes.length;
     const ref = C.join([[sub, s]]);
     if (times.length === H.length) times = times.concat([times[times.length - 1] + 0.1]);
-    let out = C.listen(ref, H.join(''), probs, times, { tempo: this.o.tempo || [], minProb: 0.3, minProbJali: this.o.minJ ?? (this.mode === 'hifz' ? HIFZ_MINJ : 0.7), tightJali: this.mode === 'hifz' && this.o.tight !== false });
+    let out = C.listen(ref, H.join(''), probs, times, { tempo: this.o.tempo || [], minProb: this.o.minP ?? 0.3, minProbJali: this.o.minJ ?? (this.mode === 'hifz' ? HIFZ_MINJ : 0.7), tightJali: this.mode === 'hifz' && this.o.tight !== false });
     const V = this.verse(id);
     for (const x of out) {
       const k = x.index; if (k < sJ || k > eJ) continue;
