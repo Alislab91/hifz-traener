@@ -91,6 +91,26 @@ function align(P, H, start, jump) {
   return { segs, cost };
 }
 
+// hvor godt passer slutningen af det hørte (H) med teksten P, læst fra P's begyndelse? Giver {score, h0, n}: h0 = hvor i H læsningen af P begynder
+// (anyStart: læsningen må også begynde midt i P)
+function matchFrom(P, H, anyStart = false) {
+  const n = P.length, m = H.length, BAD = -1.5, NO = -1e9;
+  let a = new Float64Array(n + 1).fill(anyStart ? 0 : NO), s0 = new Int32Array(n + 1); a[0] = 0;
+  for (let i = 1; i <= m; i++) {
+    const b = new Float64Array(n + 1), t0 = new Int32Array(n + 1); b[0] = 0; t0[0] = i;
+    for (let j = 1; j <= n; j++) {
+      let v = a[j - 1] + (H[i - 1] === P[j - 1] ? 1 : BAD), s = s0[j - 1];
+      if (a[j] + BAD > v) { v = a[j] + BAD; s = s0[j]; }
+      if (b[j - 1] + BAD > v) { v = b[j - 1] + BAD; s = t0[j - 1]; }
+      if (anyStart && v < 0) { v = 0; s = i; }
+      b[j] = v; t0[j] = s;
+    }
+    a = b; s0 = t0;
+  }
+  let j = 0; for (let k = 1; k <= n; k++) if (a[k] > a[j]) j = k;
+  return { score: a[j], h0: s0[j], n: j };
+}
+
 // ---------- sporeren ----------
 class Tracker {
   // o: {refOf(id) -> Promise<aya>, hear(audio16k) -> Promise<{heard, probs, times}>, maxId, mode: 'hifz'|'tajwed', tempo: []}
@@ -100,7 +120,7 @@ class Tracker {
     this.setVerse(o.id || 1);
   }
   now() { return this.N / SR; }
-  setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; }
+  setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; this.lost = 0; }
   // ny oplæsning (der er trykket på mikrofonen): alt, der er læst før, hører til en tidligere oplæsning og skal bedømmes forfra,
   // når man når til det. Ellers ville et ord, der engang var rigtigt, aldrig kunne blive rødt igen.
   begin(id) { this.old = new Set(Object.keys(this.V).map(Number)); this.setVerse(id); this.enter(id); }
@@ -137,13 +157,32 @@ class Tracker {
     let i0 = 0;
     for (let guard = 0; guard < 3 && i0 < H.length; guard++) {
       const r = await this.process(H.slice(i0), h.probs.slice(i0), times.slice(i0), final, i0 === 0 ? t0 : times[i0]);
-      if (!r) break;
+      if (!r) { const m = i0 === 0 ? await this.find(H, times, final) : null; if (!m) break; ev.push(m.ev); i0 = m.rest; continue; }
+      this.lost = 0;
       ev.push(r.ev);
       if (r.rest == null) break;
       i0 += r.rest;
     }
     if (final) this.lastFinal = now;
     return ev;
+  }
+  // Det hørte passer ikke med det valgte vers. Er det i virkeligheden begyndelsen af et andet vers i nærheden (man startede forfra,
+  // eller et andet vers var valgt), hoppes der dertil. Kræver et klart match, som er meget bedre end det aktuelle vers.
+  async find(H, times, final) {
+    this.lost++;
+    if (!this.o.near || H.length < 14 || (this.lost < 2 && !final)) return null;
+    const cur = this.cur, long = async id => (await this.full(id)).f.phonemes, here = [];
+    for (const id of [cur - 1, cur, cur + 1]) if (id >= 1 && id <= (this.o.maxId || 6236)) here.push(...await long(id));
+    const own = matchFrom(here, H, true).score; let best = null;
+    for (const id of this.o.near(cur)) {
+      if (id === cur) continue;
+      const P = (await long(id)).slice(), nx = this.o.near(id).includes(id + 1) ? await long(id + 1) : []; P.push(...nx.slice(0, 40));
+      const r = matchFrom(P, H), rank = r.score - Math.abs(id - cur) * 0.01; // ens vers (gentagne vendinger): det nærmeste
+      if (!best || rank > best.rank) best = { ...r, rank, id };
+    }
+    if (!best || best.score < 12 || best.score < own + 7) return null;
+    this.cur = best.id; this.anchor = times[best.h0] - 0.1; this.wt = []; this.pos = 0; this.next = 0; this.passStart = 0; this.lost = 0; this.enter(best.id);
+    return { ev: { type: 'back', from: cur, to: best.id, found: true }, rest: best.h0 };
   }
   // justér et stykke hørt lyd mod versene omkring det aktuelle. Giver {ev, rest} når verset skifter (rest = hvor i H det nye vers begynder)
   async process(H, probs, times, final, t0) {
@@ -344,6 +383,6 @@ function hifzErr(n, atStop) {
   return true;
 }
 
-const api = { Resampler, Vad, Tracker, align, hifzErr };
+const api = { Resampler, Vad, Tracker, align, matchFrom, hifzErr };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Track = api;
 })(typeof self !== 'undefined' ? self : this);

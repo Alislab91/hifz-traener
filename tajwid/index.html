@@ -285,8 +285,8 @@ dialog#menu{width:min(440px,94vw)}
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=6"></script>
-<script src="track.js?v=6"></script>
+<script src="core.js?v=7"></script>
+<script src="track.js?v=7"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -521,7 +521,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=6'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=7'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
@@ -556,7 +556,9 @@ async function toMono16k(buf) {
 }
 // ---------- sporing: hvor er læseren, og hvilke ord er læst rigtigt (track.js) ----------
 let trk = null, hearFn = null, modelNote = '', MUSH = null;
-function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], mode, id: cur, tempo, ...strictO() }); }
+function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], near, mode, id: cur, tempo, ...strictO() }); }
+// vers i samme surah, som læseren kan være hoppet til (højst 60 vers væk)
+function near(id) { const su = suOf(id), o = []; for (let v = Math.max(CUM[su] + 1, id - 60); v <= Math.min(CUM[su + 1], id + 60); v++) o.push(v); return o; }
 // resultaterne gemmes på telefonen, så farverne er der stadig, når siden åbnes igen
 const resKey = () => 'res_' + mode;
 function saveRes() {
