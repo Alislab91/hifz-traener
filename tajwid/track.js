@@ -132,6 +132,7 @@ class Tracker {
     t0 = now - audio.length / SR;
     const h = await this.o.hear(audio);
     const H = [...h.heard], times = h.times.map(t => t + t0);
+    this.fr = h.lp ? { lp: h.lp, F: h.F, step: h.step, t0: t0 - h.lead } : null; // modellens sandsynligheder for hver ramme (til efterprøvning af ordene)
     const ev = [];
     let i0 = 0;
     for (let guard = 0; guard < 3 && i0 < H.length; guard++) {
@@ -198,6 +199,7 @@ class Tracker {
       if (len < 4 || d > 0.35 * len || (!expected && Pp.length < 10)) { this.dbg = (this.dbg || '') + ' usikker'; return null; } }
     const sp = cs.f.spans, nW = sp.length, aya = cs.aya;
     const loc = p => p - cs.off;
+    const mid = k => (times[k - 1] + times[k]) / 2, tA = L.h0 > 0 ? mid(L.h0) : Math.max(Math.min(t0, times[0] - 0.06), times[0] - 0.4);
     const wordAt = p => { let k = 0; while (k < nW - 1 && sp[k][1] <= p) k++; return k; };
     const p0 = loc(L.p0), s = wordAt(p0), atStart = sp[s][0] === p0;
     const sJ = atStart ? s : s + 1;
@@ -220,7 +222,7 @@ class Tracker {
     if (into >= 5) {
       // læst videre ind i næste vers uden pause: bedøm resten af dette vers, og gå videre
       const hN = L.at.get(cs.off + cs.len) ?? L.h1;
-      this.judge(id, s, sJ, nW - 1, H.slice(L.h0, hN), probs.slice(L.h0, hN), times.slice(L.h0, hN + 1), true, false, tOf);
+      this.judge(id, s, sJ, nW - 1, H.slice(L.h0, hN), probs.slice(L.h0, hN), times.slice(L.h0, hN + 1), true, false, tOf, nW - 1, [tA, hN < H.length ? mid(hN) : Infinity]);
       this.missed(id, this.passStart || 0, nW);
       this.passStart = 0;
       this.cur = id + 1; this.anchor = times[hN] - 0.1; this.wt = []; this.pos = 0; this.next = 0; this.enter(this.cur);
@@ -241,7 +243,7 @@ class Tracker {
     // ord før dem, der nu bedømmes, som aldrig blev hørt rigtigt (sprunget over eller sagt forkert), tæller som fejl
     if (eJ >= sJ) this.missed(id, this.passStart || 0, sJ);
     if (eJ >= sJ) this.next = Math.max(this.next, eJ + 1); // markeringen går kun frem (undtagen når man går tilbage)
-    if (eJ >= sJ) this.judge(id, s, sJ, eJ, H.slice(L.h0), probs.slice(L.h0), times.slice(L.h0), final, final && eJ === e, tOf, e);
+    if (eJ >= sJ) this.judge(id, s, sJ, eJ, H.slice(L.h0), probs.slice(L.h0), times.slice(L.h0), final, final && eJ === e, tOf, e, [tA, Infinity]);
     if (ends) {
       this.missed(id, this.passStart || 0, nW);
       this.passStart = 0; this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; if (this.cur !== id) this.enter(this.cur);
@@ -255,7 +257,7 @@ class Tracker {
       V.w[k] = { word: aya.w[k], index: k, stop: false, ok: false, madd: [], notes: [{ rule: 'word', severity: 'jali', expected: '', heard: '', pos: null, msg: { da: 'Ordet blev ikke hørt rigtigt.', ar: 'لم تُسمع الكلمة بشكل صحيح' } }] };
   }
   // bedøm ordene sJ..eJ (ord s er med i referencen, men kan være halvt hørt). pausal: læseren stoppede efter eJ
-  judge(id, s, sJ, eJ, H, probs, times, final, pausal, tOf, eR = eJ) { // eR: sidste ord i referencen (det ord, man er i gang med)
+  judge(id, s, sJ, eJ, H, probs, times, final, pausal, tOf, eR = eJ, span = null) { // eR: sidste ord i referencen (det ord, man er i gang med)
     const { aya, f } = this.cache[id], nW = aya.w.length;
     let base = f, a = 0;
     if (pausal) { // pausal form af sidste ord ved et waqf-tegn eller versets slutning
@@ -271,38 +273,60 @@ class Tracker {
     if (times.length === H.length) times = times.concat([times[times.length - 1] + 0.1]);
     let out = C.listen(ref, H.join(''), probs, times, { tempo: this.o.tempo || [], minProb: this.o.minP ?? 0.3, minProbJali: this.o.minJ ?? (this.mode === 'hifz' ? HIFZ_MINJ : 0.7), tightJali: this.mode === 'hifz' && this.o.tight !== false });
     const V = this.verse(id);
+    const chk = this.mode === 'hifz' && this.fr && span && this.o.verify !== false ? this.verifyWords(ref, H, span, aya, V, s, sJ, eJ, eR, final) : null;
     for (const x of out) {
       const k = x.index; if (k < sJ || k > eJ) continue;
       if (V.passed.has(k)) continue;
       let y = x;
-      if (this.mode === 'hifz') {
+      if (chk) {
+        const c = chk[k - s], notes = x.notes.filter(n => n.rule === 'word');
+        if (!notes.length && c && c.best) notes.push(C.verifyNote(c.best));
+        if (!notes.length && c && c.end) notes.push(stopNote(c.end.exp, c.end.got));
+        y = Object.assign({}, x, { notes, ok: !notes.length, madd: [], doubt: !!(c && c.near) });
+      } else if (this.mode === 'hifz') {
         const notes = x.notes.filter(n => hifzErr(n, (final && k === eJ) || x.stop || k === nW - 1));
         if (k === nW - 1 && (final || x.stop) && this.o.stopVowel !== false && !notes.some(n => n.rule === 'vowel')) { const sv = stopVowel(aya.w[k], H, probs); if (sv) notes.push(sv); }
         y = Object.assign({}, x, { notes, ok: !notes.length, madd: [] });
       }
-      V.w[k] = y; if (y.ok && !(this.mode === 'hifz' && x.doubt && !final)) V.passed.add(k); // usikkert godkendt: et senere vindue må stadig finde fejlen
+      V.w[k] = y; if (y.ok && !(this.mode === 'hifz' && y.doubt && !final)) V.passed.add(k); // usikkert godkendt: et senere vindue må stadig finde fejlen
       const tk = tOf && tOf(k); if (tk != null) V.t[k] = tk;
     }
     V.heard = H.join(''); V.ref = ref;
+  }
+  // efterprøv ordene sJ..eJ mod lyden (se verify i core.js). span: [fra, til] i sekunder
+  verifyWords(ref, H, span, aya, V, s, sJ, eJ, eR, final) {
+    const { lp, F, step, t0 } = this.fr, f0 = Math.max(0, Math.round((span[0] - t0) / step)), f1 = Math.min(F, span[1] === Infinity ? F : Math.round((span[1] - t0) / step));
+    const ks = []; for (let k = sJ; k <= eJ; k++) if (!V.passed.has(k)) ks.push(k - s);
+    if (!ks.length || f1 - f0 < 10) return {};
+    const b = C.boundaries(ref.phonemes, H), NV = C.PHONEMES.length + 1;
+    const r = C.verify(lp.subarray(f0 * NV, f1 * NV), f1 - f0, ref, ks, { soft: this.o.soft || 0, openStart: sJ > s ? ref.spans[0][1] - 1 : 0, openEnd: !(final && eJ === eR), stopAt: final && eJ === eR ? eJ - s : -1, endVowel: final && eJ === aya.w.length - 1 ? endVowel(aya.w[eJ]) : null,
+      heardOf: k => H.slice(b[ref.spans[k][0]], b[ref.spans[k][1]]) });
+    for (const k in r) r[k].near = Object.keys(C.NEED).some(n => r[k].top[n] > C.NEED[n] + (this.o.soft || 0) - 1);
+    return r;
   }
   result(id) { const V = this.V[id]; if (!V) return null; return { out: Object.values(V.w).sort((x, y) => x.index - y.index), passed: [...V.passed], heard: V.heard, ref: V.ref }; }
 }
 // hifz tæller kun ord-fejl: forkert bogstav eller vokal, et manglende ord. Ikke madd-længde, shadda osv.,
 // og ikke hvordan sidste ord udtales ved et stop (waqf: ة→ه, tanwin→alif, vokalen falder væk).
 // sidste ord i verset: ved stop (waqf) må vokalen falde væk, men udtaler man en vokal, skal det være den rigtige (fx ٱلْمِيزَانَ, ikke ٱلْمِيزَانُ)
-function stopVowel(word, H, probs) {
+// giver {L: sidste bogstav, exp: vokalen der hører til}, eller null når endelsen ændres ved waqf
+function endVowel(word) {
   const m = [...String(word).normalize('NFC')].filter(c => /[\u0621-\u064A\u064B-\u0650]/.test(c));
   let li = -1; for (let i = m.length - 1; i >= 0; i--) if (/[\u0621-\u064A]/.test(m[i])) { li = i; break; }
   if (li < 0) return null;
   const L = m[li], d = m.slice(li + 1);
   if ('اىةءأإآ'.includes(L) || d.includes('\u064B')) return null; // alif, ta marbuta, hamza, tanwin fath: ændres ved waqf
   const exp = d.includes('\u064E') ? 'َ' : d.includes('\u064F') || d.includes('\u064C') ? 'ُ' : d.includes('\u0650') || d.includes('\u064D') ? 'ِ' : null;
-  if (!exp) return null;
+  return exp && { L, exp };
+}
+const V_NAME = { 'َ': ['فتحة', 'fatha (a)'], 'ُ': ['ضمة', 'damma (u)'], 'ِ': ['كسرة', 'kasra (i)'] };
+const stopNote = (exp, got) => ({ rule: 'vowel', severity: 'jali', expected: exp, heard: got, pos: null, msg: { da: `Forkert vokal til sidst: ${V_NAME[got][1]} i stedet for ${V_NAME[exp][1]}.`, ar: `حركة خاطئة في آخر الكلمة: ${V_NAME[got][0]} بدل ${V_NAME[exp][0]}` } });
+function stopVowel(word, H, probs) {
+  const ev = endVowel(word); if (!ev) return null;
+  const { L, exp } = ev;
   for (let i = H.length - 2; i >= Math.max(0, H.length - 7); i--) {
     if (H[i] === L && 'َُِ'.includes(H[i + 1]) && (!probs || !probs.length || (probs[i + 1] ?? 1) >= 0.8)) {
-      if (H[i + 1] === exp) return null;
-      const nm = { 'َ': ['فتحة', 'fatha (a)'], 'ُ': ['ضمة', 'damma (u)'], 'ِ': ['كسرة', 'kasra (i)'] };
-      return { rule: 'vowel', severity: 'jali', expected: exp, heard: H[i + 1], pos: null, msg: { da: `Forkert vokal til sidst: ${nm[H[i + 1]][1]} i stedet for ${nm[exp][1]}.`, ar: `حركة خاطئة في آخر الكلمة: ${nm[H[i + 1]][0]} بدل ${nm[exp][0]}` } };
+      return H[i + 1] === exp ? null : stopNote(exp, H[i + 1]);
     }
   }
   return null;

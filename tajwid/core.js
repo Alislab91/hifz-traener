@@ -102,7 +102,7 @@ async function hear(audio, run) {
     prev = i;
   }
   times.push(last >= 0 ? (last + 1) * step - LEAD / SR : 0);
-  return { heard: out, probs, times };
+  return { heard: out, probs, times, lp, F, step, lead: LEAD / SR };
 }
 
 // ---------- Levenshtein (som python-Levenshtein) ----------
@@ -386,6 +386,122 @@ function listen(ref, heardStr, probs, times, opt = {}) {
   return ref.words.map((w, k) => ({ word: w, index: idx[k], stop: ends.slice(0, -1).includes(k), ok: !notes[k].length, doubt: doubt[k] && !notes[k].length, notes: notes[k], madd: maddHeard[k] }));
 }
 
-const api = { PHONEMES, logMel, hear, distance, editops, opcodes, recited, listen, decodeSeg, join, SR };
+// ---------- efterprøvning af hvert ord (hifz) ----------
+// I stedet for at stole på det ene bedste gæt spørges der: passer lyden bedre med en forkert udtale af ordet end med den rigtige?
+// Svaret er en log-kvotient mellem to CTC-sandsynligheder. Lat regner den rigtige udtale igennem én gang; swap() giver derefter
+// billigt sandsynligheden, når et lille stykke udskiftes.
+const NV = PHONEMES.length + 1, IX = {}; PHONEMES.forEach((c, i) => { IX[c] = i + 1; });
+const NEG = -Infinity;
+const ladd = (a, b) => a > b ? (b === NEG ? a : a + Math.log1p(Math.exp(b - a))) : (a === NEG ? b : b + Math.log1p(Math.exp(a - b)));
+class Lat {
+  // lp: F * NV log-sandsynligheder; P: fonem-numre; openStart: må begynde inde i de første openStart fonemer; openEnd: må slutte hvor som helst
+  constructor(lp, F, P, openStart = 0, openEnd = false) {
+    const n = P.length, S = 2 * n + 1, A = new Float64Array(F * S).fill(NEG), B = new Float64Array(F * S).fill(NEG);
+    Object.assign(this, { lp, F, P, n, S, A, B, openEnd });
+    const em = (t, s) => lp[t * NV + (s & 1 ? P[s >> 1] : 0)];
+    for (let s = 0; s <= Math.min(S - 1, 2 * openStart + 1); s++) A[s] = em(0, s);
+    for (let t = 1; t < F; t++) for (let s = 0, o = t * S, q = o - S; s < S; s++) {
+      let v = A[q + s]; if (s > 0) v = ladd(v, A[q + s - 1]);
+      if (s > 1 && (s & 1) && P[s >> 1] !== P[(s >> 1) - 1]) v = ladd(v, A[q + s - 2]);
+      A[o + s] = v + em(t, s);
+    }
+    for (let s = openEnd ? 0 : S - 2; s < S; s++) B[(F - 1) * S + s] = 0;
+    for (let t = F - 2; t >= 0; t--) for (let s = 0, o = t * S, q = o + S; s < S; s++) {
+      let v = B[q + s] + em(t + 1, s); if (s < S - 1) v = ladd(v, B[q + s + 1] + em(t + 1, s + 1));
+      if ((s & 1) && s < S - 2 && P[s >> 1] !== P[(s >> 1) + 1]) v = ladd(v, B[q + s + 2] + em(t + 1, s + 2));
+      B[o + s] = v;
+    }
+    let tot = NEG; for (let s = 0; s < S; s++) if (A[(F - 1) * S + s] > NEG && B[(F - 1) * S + s] === 0) tot = ladd(tot, A[(F - 1) * S + s]);
+    this.tot = tot;
+    this.at = new Float64Array(n); // hvornår hvert fonem omtrent siges (ramme)
+    for (let i = 0; i < n; i++) { let w = 0, x = 0; for (let t = 0; t < F; t++) { const g = Math.exp(A[t * S + 2 * i + 1] + B[t * S + 2 * i + 1] - tot); w += g; x += g * t; } this.at[i] = w > 1e-6 ? x / w : (i ? this.at[i - 1] : 0); }
+  }
+  // log-sandsynligheden, når fonemerne i..j (uden j) udskiftes med Q
+  swap(i, j, Q, R = 50) {
+    const { A, B, S, F, lp, P, n } = this, m = Q.length;
+    const t0 = Math.max(0, Math.floor(this.at[Math.max(0, i - 1)] - R)), t1 = Math.min(F - 1, Math.ceil(this.at[Math.min(n - 1, j)] + R));
+    const pv = i > 0 ? P[i - 1] : 0, nx = j < n ? P[j] : 0;
+    const g = t => t < 0 ? NEG : A[t * S + 2 * i], h = t => t < 0 || i === 0 ? NEG : A[t * S + 2 * i - 1];
+    let st = new Float64Array(2 * m + 1).fill(NEG), ns = new Float64Array(2 * m + 1).fill(NEG);
+    let tot = !m && i === 0 && j < n ? lp[nx] + B[2 * j + 1] : NEG;
+    for (let t = t0; t <= t1; t++) {
+      for (let s = 1; s <= 2 * m; s++) {
+        let v = st[s];
+        if (s > 1) v = ladd(v, st[s - 1]); else { v = ladd(v, g(t - 1)); if (Q[0] !== pv) v = ladd(v, h(t - 1)); if (t === 0 && i === 0) v = 0; }
+        if ((s & 1) && s > 2 && Q[s >> 1] !== Q[(s >> 1) - 1]) v = ladd(v, st[s - 2]);
+        ns[s] = v + lp[t * NV + (s & 1 ? Q[s >> 1] : 0)];
+      }
+      [st, ns] = [ns, st];
+      if (j < n && t + 1 < F) {
+        let v;
+        if (m) { v = st[2 * m]; if (Q[m - 1] !== nx) v = ladd(v, st[2 * m - 1]); } else { v = g(t); if (pv !== nx) v = ladd(v, h(t)); }
+        tot = ladd(tot, v + lp[(t + 1) * NV + nx] + B[(t + 1) * S + 2 * j + 1]);
+      }
+    }
+    if (j === n || (this.openEnd && t1 === F - 1)) { // slutter her: resten er stilhed
+      let v = m ? ladd(st[2 * m], st[2 * m - 1]) : ladd(g(t1), h(t1));
+      for (let t = t1 + 1; t < F; t++) v += lp[t * NV];
+      tot = ladd(tot, v);
+    }
+    return tot;
+  }
+}
+const LONGOF = { 'َ': 'ا', 'ُ': 'ۥ', 'ِ': 'ۦ' }, NASAL = new Set(['ن', 'م', 'ں', '۾']);
+const CONS = PHONEMES.slice(0, 28), WEAK_END = new Set(['ه', 'ت', 'ا', 'ء', 'ن']);
+// hvor meget bedre den forkerte udtale skal passe, før ordet er rødt. Modellen er trænet på rigtige oplæsninger og gætter helst
+// på den rigtige tekst; derfor er kravet lavt, hvor forvekslinger er sjældne (vokaler, tanwin), og højere, hvor lyde ligner hinanden
+const NEED = { vowel: -1, tanwin: -1.5, novowel: 2, letter: 3, gone: 3, word: 4, endvowel: 1 };
+// ref: {phonemes, spans}; ks: de ord (i ref), der skal bedømmes; heardOf(k): hvad modellen skrev for ordet; stopAt: ordet, læseren standsede efter
+function verify(lp, F, ref, ks, o = {}) {
+  const ph = ref.phonemes, L = new Lat(lp, F, ph.map(c => IX[c]), o.openStart || 0, !!o.openEnd), out = {}, soft = o.soft || 0;
+  // var der en pause efter ordet? Så må endelsen falde væk (waqf), også midt i et vers
+  const paused = k => {
+    if (k === o.stopAt) return true;
+    const z = ref.spans[k][1]; if (z >= ph.length) return false;
+    let run = 0; for (let t = Math.floor(L.at[Math.max(0, z - 3)]); t <= Math.min(F - 1, L.at[z]); t++) { let q = true; for (let v = 1; v < NV; v++) if (lp[t * NV + v] > lp[t * NV]) { q = false; break; } run = q ? run + 1 : 0; if (run >= 15) return true; }
+    return false;
+  };
+  for (const k of ks) {
+    const [a, z] = ref.spans[k], stop = paused(k); let best = null, top = {};
+    const t = (kind, i, j, Q, got) => {
+      const r = L.swap(i, j, Q.map(q => IX[q])) - L.tot; if (!(top[kind] >= r)) top[kind] = r;
+      const over = r - NEED[kind] - soft; if (over > 0 && (!best || over > best.over)) best = { over, r, kind, i, want: ph.slice(i, j).join(''), got };
+    };
+    for (let i = a; i < z;) {
+      const c = ph[i]; let j = i + 1; while (j < ph.length && ph[j] === c) j++;
+      if (HARAKAT.has(c)) {
+        let e = j; while (e < ph.length && ph[e] === LONGOF[c]) e++;
+        if (stop && e === j && (j === z || (j === z - 1 && ph[j] === 'ن'))) break; // endelsen (vokal eller tanwin) ved et stop
+        for (const q of HARAKAT) if (q !== c) t('vowel', i, e, [q, ...Array(e - j).fill(LONGOF[q])], q);
+        if (e === j) { t('novowel', i, j, [], ''); if (j < ph.length && !NASAL.has(ph[j])) t('tanwin', j, j, ['ن'], 'ن'); }
+        i = e; continue;
+      }
+      if (IX[c] <= 28 && j - i < 3) {
+        const end = stop && j >= z;
+        for (const q of CONS) if (q !== c && !(NASAL.has(c) && NASAL.has(q)) && !(end && WEAK_END.has(c) && WEAK_END.has(q))) t('letter', i, j, Array(j - i).fill(q), q);
+        if (!end && !(i === 0 && c === 'ء')) t('gone', i, j, [], '');
+      }
+      i = j;
+    }
+    let hw = o.heardOf && o.heardOf(k); // et helt andet ord: prøv det, modellen selv hørte
+    if (hw && (stop || z >= ph.length)) { hw = hw.slice(); while (hw.length > 2 && (HARAKAT.has(hw[hw.length - 1]) || LONG.has(hw[hw.length - 1])) && hw[hw.length - 1] !== ph[z - 1]) hw.pop(); } // læst videre: endelsen er ikke med i referencen
+    if (hw && hw.length >= 2 && stripLen(hw) !== stripLen(ph.slice(a, z))) t('word', a, z, hw, hw.join(''));
+    let end = null; // versets sidste ord: vokalen må falde væk, men udtaler man en vokal, skal det være den rigtige
+    if (o.endVowel && k === ref.spans.length - 1 && !best) {
+      const tail = q => Math.max(...[[q], [q, LONGOF[q], LONGOF[q]], [q, 'ن']].map(Q => L.swap(z, z, Q.map(c => IX[c])))), ok = Math.max(L.tot, tail(o.endVowel.exp));
+      for (const q of HARAKAT) if (q !== o.endVowel.exp) { const r = tail(q) - ok; if (!(top.endvowel >= r)) top.endvowel = r; if (r > NEED.endvowel + soft && (!end || r > end.r)) end = { r, got: q, exp: o.endVowel.exp }; }
+    }
+    out[k] = { best, top, end };
+  }
+  return out;
+}
+function verifyNote(b) {
+  if (b.kind === 'vowel') { const e = [...b.want][0]; return { rule: 'vowel', severity: 'jali', expected: e, heard: b.got, pos: b.i, msg: msg('vowel', { want: { ar: VOWEL[e][0], da: VOWEL[e][1] }, heard: { ar: VOWEL[b.got][0], da: VOWEL[b.got][1] } }) }; }
+  const kind = b.kind === 'tanwin' ? 'added' : b.kind === 'novowel' || b.kind === 'gone' ? 'dropped' : 'letter';
+  const k = kind === 'added' ? { heard: b.got } : kind === 'dropped' ? { want: b.want } : { want: b.want, heard: b.got };
+  return { rule: kind, severity: 'jali', expected: kind === 'added' ? '' : b.want, heard: kind === 'dropped' ? '' : b.got, pos: b.i, sure: true, msg: msg(kind, k) };
+}
+
+const api = { Lat, IX, verify, verifyNote, NEED, stripLen, boundaries, PHONEMES, logMel, hear, distance, editops, opcodes, recited, listen, decodeSeg, join, SR };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tajwid = api;
 })(typeof self !== 'undefined' ? self : this);

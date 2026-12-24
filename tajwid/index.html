@@ -285,8 +285,8 @@ dialog#menu{width:min(440px,94vw)}
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=5"></script>
-<script src="track.js?v=5"></script>
+<script src="core.js?v=6"></script>
+<script src="track.js?v=6"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -298,7 +298,7 @@ const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
 const isText = t => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
 let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
 let oldM = false, strict = true, modelF = '';
-const strictO = () => strict ? { minP: 0, minJ: 0 } : { minP: undefined, minJ: undefined };
+const strictO = () => strict ? { minP: 0, minJ: 0, soft: 0 } : { minP: undefined, minJ: undefined, soft: 1.5 }; // soft: hvor meget tydeligere en fejl skal være, før ordet bliver rødt
 const modelFile = () => (mode === 'hifz' && !oldM) ? 'model/hifz-v2-int8.onnx' : 'model/model-int8.onnx';
 let sess = null, modelP = null, rec = false, sel = -1;
 const RES = {}; // vers-id -> {out, heard, ref}
@@ -521,7 +521,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=5'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=6'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
