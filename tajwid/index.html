@@ -285,8 +285,8 @@ dialog#menu{width:min(440px,94vw)}
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=4"></script>
-<script src="track.js?v=4"></script>
+<script src="core.js?v=5"></script>
+<script src="track.js?v=5"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -440,7 +440,7 @@ function render() {
 async function go(id, auto) {
   id = Math.max(1, Math.min(CUM[114], id));
   cur = id; sel = -1; save();
-  if (trk && trk.cur !== id) trk.setVerse(id); // valgt i menuen eller med pilene
+  if (trk && trk.cur !== id) { trk.setVerse(id); if (listening) { trk.enter(id); syncRes(); } } // valgt i menuen eller med pilene
   const su = suOf(id), p = pageOf(id);
   if ($('sura').value !== String(su) || $('from').options.length !== Q[su][2].length) {
     $('sura').value = String(su);
@@ -521,7 +521,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=4'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=5'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
@@ -648,7 +648,7 @@ async function start() {
   } catch (e) { st('Mikrofonen kunne ikke startes: ' + esc(e.message)); return; }
   try {
     if (!trk) newTracker();
-    trk.mode = mode; trk.setVerse(cur);
+    trk.mode = mode; trk.begin(cur); syncRes(); render();
     rs = new Track.Resampler(AC.sampleRate); vad = new Track.Vad(0.7); lastStep = trk.now();
   } catch (e) { st('Kunne ikke starte: ' + esc(e.message) + '. Genindlæs siden.'); return; }
   listening = true; rec = true; heardAny = 0;
@@ -682,7 +682,7 @@ $('file').onchange = async () => {
     if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
     const a = await toMono16k(await AC.decodeAudioData(await f.arrayBuffer()));
     if (!trk) newTracker();
-    trk.mode = mode; trk.setVerse(cur); st('Tjekker…'); await loadModel();
+    trk.mode = mode; trk.begin(cur); syncRes(); st('Tjekker…'); await loadModel();
     const v = new Track.Vad(0.7), CH = 1600; let last = trk.now();
     const evs = [];
     for (let o = 0; o < a.length + 16000; o += CH) {

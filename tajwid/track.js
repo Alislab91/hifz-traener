@@ -95,12 +95,17 @@ function align(P, H, start, jump) {
 class Tracker {
   // o: {refOf(id) -> Promise<aya>, hear(audio16k) -> Promise<{heard, probs, times}>, maxId, mode: 'hifz'|'tajwed', tempo: []}
   constructor(o) {
-    this.o = o; this.mode = o.mode || 'hifz'; this.V = {}; this.cache = {};
+    this.o = o; this.mode = o.mode || 'hifz'; this.V = {}; this.cache = {}; this.old = new Set();
     this.N = 0; this.buf = new Float32Array(SR * 40); this.n = 0;
     this.setVerse(o.id || 1);
   }
   now() { return this.N / SR; }
   setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; }
+  // ny oplæsning (der er trykket på mikrofonen): alt, der er læst før, hører til en tidligere oplæsning og skal bedømmes forfra,
+  // når man når til det. Ellers ville et ord, der engang var rigtigt, aldrig kunne blive rødt igen.
+  begin(id) { this.old = new Set(Object.keys(this.V).map(Number)); this.setVerse(id); this.enter(id); }
+  // læseren går ind i verset: gamle resultater fjernes; er det allerede læst i denne oplæsning, bliver farverne stående, til ordene er bedømt igen
+  enter(id) { if (this.old.delete(id)) this.clear(id); else if (this.V[id]) this.V[id].passed.clear(); }
   verse(id) { return this.V[id] || (this.V[id] = { w: {}, t: {}, passed: new Set(), heard: '', ref: null }); }
   clear(id) { if (id == null) this.V = {}; else delete this.V[id]; }
   push(x) {
@@ -183,6 +188,7 @@ class Tracker {
       if (L.p1 - L.p0 < 10 || L.p0 !== S.off || L.p1 - S.off < S.f.spans[Math.min(1, S.f.spans.length - 1)][1]) return null;
       const from = id; this.passStart = 0; this.cur = S.id; this.anchor = times[L.h0] - 0.1; this.wt = []; this.pos = 0; this.next = 0;
       for (const v of [S.id, from]) { const V = this.verse(v); for (const k in V.w) if (!V.passed.has(+k)) delete V.w[k]; }
+      this.enter(S.id);
       return { ev: { type: 'back', from, to: S.id }, rest: L.h0 };
     }
     if (S.role !== 'cur') return null;
@@ -204,6 +210,7 @@ class Tracker {
       // at man gik tilbage (fordi appen først troede, man fortsatte), glemmes
       const tb = times[L.h0] - 0.15;
       for (const k in V.w) if ((+k >= s && !V.passed.has(+k)) || (V.t[k] != null && V.t[k] >= tb)) { delete V.w[k]; V.passed.delete(+k); delete V.t[k]; }
+      for (const k of [...V.passed]) if (k >= s) V.passed.delete(k); // læses igen, så bedømmes igen (farven står, til det er sket)
       this.next = s;
       this.anchor = Math.max(this.anchor, times[L.h0] - 0.3); // det gamle forsøg skal ikke med i næste vindue
       this.wt = this.wt.filter(([tt, k]) => tt < times[L.h0] - 0.3 && k < s);
@@ -216,7 +223,7 @@ class Tracker {
       this.judge(id, s, sJ, nW - 1, H.slice(L.h0, hN), probs.slice(L.h0, hN), times.slice(L.h0, hN + 1), true, false, tOf);
       this.missed(id, this.passStart || 0, nW);
       this.passStart = 0;
-      this.cur = id + 1; this.anchor = times[hN] - 0.1; this.wt = []; this.pos = 0; this.next = 0;
+      this.cur = id + 1; this.anchor = times[hN] - 0.1; this.wt = []; this.pos = 0; this.next = 0; this.enter(this.cur);
       return { ev: { type: 'advance', from: id, to: id + 1 }, rest: hN };
     }
     const p1 = Math.min(loc(L.p1), cs.len), e = Math.max(s, wordAt(Math.max(0, p1 - 1)));
@@ -237,7 +244,7 @@ class Tracker {
     if (eJ >= sJ) this.judge(id, s, sJ, eJ, H.slice(L.h0), probs.slice(L.h0), times.slice(L.h0), final, final && eJ === e, tOf, e);
     if (ends) {
       this.missed(id, this.passStart || 0, nW);
-      this.passStart = 0; this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0;
+      this.passStart = 0; this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; if (this.cur !== id) this.enter(this.cur);
       return { ev: { type: 'advance', from: id, to: this.cur, done: true }, rest: null };
     }
     return { ev: { type: 'pos', id, word: e, from: s }, rest: null };
