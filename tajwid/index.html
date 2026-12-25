@@ -270,7 +270,7 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
   </ol>
   <h4>Farverne</h4>
   <ul class="cl">
-    <li><i style="background:var(--okbg);color:var(--ok)">ord</i> Grøn: læst rigtigt.</li>
+    <li><i style="background:var(--okbg);color:var(--ok)">ord</i> Grøn: læst rigtigt. Ordet bliver ved med at være grønt, når du læser verset igen for at rette en fejl.</li>
     <li><i style="background:var(--badbg);color:var(--bad)">ord</i> Rød: en fejl. Tryk på ordet for at se, hvad der var galt, og høre det læst rigtigt.</li>
     <li><i style="background:#c9e2dd">ord</i> Det ord, du er nået til.</li>
   </ul>
@@ -292,8 +292,8 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=8"></script>
-<script src="track.js?v=8"></script>
+<script src="core.js?v=9"></script>
+<script src="track.js?v=9"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -528,7 +528,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=8'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=9'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
@@ -572,7 +572,7 @@ function saveRes() {
   if (!trk) return;
   try {
     const o = {};
-    for (const id in trk.V) { const V = trk.V[id], w = {}; for (const k in V.w) { const x = V.w[k]; w[k] = { ok: x.ok, n: x.notes.map(n => ({ rule: n.rule, severity: n.severity, msg: n.msg })) }; } if (Object.keys(w).length) o[id] = { w, p: [...V.passed] }; }
+    for (const id in trk.V) { const V = trk.V[id], w = {}; for (const k in V.w) { const x = V.w[k]; w[k] = { ok: x.ok, n: x.notes.map(n => ({ rule: n.rule, severity: n.severity, msg: n.msg })) }; } if (Object.keys(w).length) o[id] = { w, p: [...V.passed], d: V.d, n: V.n }; }
     localStorage.setItem(resKey(), JSON.stringify(o));
   } catch (e) { console.warn(e); }
 }
@@ -580,7 +580,7 @@ function restoreRes() {
   if (!trk) return;
   let o = {}; try { o = JSON.parse(localStorage.getItem(resKey()) || '{}'); } catch (e) {}
   trk.clear();
-  for (const id in o) { const V = trk.verse(+id); V.passed = new Set(o[id].p); for (const k in o[id].w) { const x = o[id].w[k]; V.w[k] = { index: +k, ok: x.ok, notes: x.n, madd: [], stop: false, word: '' }; } }
+  for (const id in o) { const V = trk.verse(+id); V.passed = new Set(o[id].p); V.d = o[id].d || 0; V.n = o[id].n || 0; for (const k in o[id].w) { const x = o[id].w[k]; V.w[k] = { index: +k, ok: x.ok, notes: x.n, madd: [], stop: false, word: '' }; } }
 }
 function nextWord() { return trk && trk.cur === cur ? trk.next : 0; }
 function syncRes() { saveRes(); for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }

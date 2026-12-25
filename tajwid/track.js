@@ -121,12 +121,26 @@ class Tracker {
   }
   now() { return this.N / SR; }
   setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; this.lost = 0; }
-  // ny oplæsning (der er trykket på mikrofonen): alt, der er læst før, hører til en tidligere oplæsning og skal bedømmes forfra,
-  // når man når til det. Ellers ville et ord, der engang var rigtigt, aldrig kunne blive rødt igen.
+  // ny oplæsning (der er trykket på mikrofonen)
   begin(id) { this.old = new Set(Object.keys(this.V).map(Number)); this.setVerse(id); this.enter(id); }
-  // læseren går ind i verset: gamle resultater fjernes; er det allerede læst i denne oplæsning, bliver farverne stående, til ordene er bedømt igen
-  enter(id) { if (this.old.delete(id)) this.clear(id); else if (this.V[id]) { this.V[id].passed.clear(); this.V[id].ev = {}; } }
-  verse(id) { return this.V[id] || (this.V[id] = { w: {}, t: {}, passed: new Set(), ev: {}, heard: '', ref: null }); }
+  // Læseren går ind i verset. Er det ved at blive øvet (læst før i denne oplæsning, eller for lidt siden uden at være helt grønt),
+  // beholder de grønne ord deres farve og bedømmes ikke igen; kun resten skal læses rigtigt. Ellers bedømmes hele verset forfra,
+  // for ellers kunne et ord, der engang var rigtigt, aldrig blive rødt igen.
+  enter(id) {
+    const V = this.V[id], old = this.old.delete(id); if (!V) return;
+    const w = Object.values(V.w), done = w.every(x => x.ok) && !(V.n > w.length);
+    if (old && (done || !(Date.now() - V.d < PRACTICE))) { this.clear(id); return; }
+    this.keep(V); V.ev = {};
+  }
+  // de grønne ord låses. Ord, der er bedømt ud fra lyd efter tb (da man allerede var gået tilbage), hører ikke til og glemmes
+  keep(V, tb = Infinity, from = 0) {
+    for (const k in V.w) {
+      if (V.t[k] != null && V.t[k] >= tb) { delete V.w[k]; delete V.t[k]; V.passed.delete(+k); }
+      else if (V.w[k].ok) V.passed.add(+k);
+      else if (tb < Infinity && +k >= from) delete V.w[k];
+    }
+  }
+  verse(id) { return this.V[id] || (this.V[id] = { w: {}, t: {}, passed: new Set(), ev: {}, d: 0, n: 0, heard: '', ref: null }); } // d: hvornår sidst læst, n: antal ord i verset
   clear(id) { if (id == null) this.V = {}; else delete this.V[id]; }
   push(x) {
     if (this.n + x.length > this.buf.length) { const keep = SR * 20, b = new Float32Array(this.buf.length); b.set(this.buf.subarray(this.n - keep, this.n)); this.buf = b; this.n = keep; }
@@ -229,7 +243,7 @@ class Tracker {
       // læser et tidligere vers igen
       if (L.p1 - L.p0 < 10 || L.p0 !== S.off || L.p1 - S.off < S.f.spans[Math.min(1, S.f.spans.length - 1)][1]) return null;
       const from = id; this.passStart = 0; this.cur = S.id; this.anchor = times[L.h0] - 0.1; this.wt = []; this.pos = 0; this.next = 0;
-      for (const v of [S.id, from]) { const V = this.verse(v); for (const k in V.w) if (!V.passed.has(+k)) delete V.w[k]; }
+      for (const v of [S.id, from]) this.keep(this.verse(v), times[L.h0] - 0.15);
       this.enter(S.id);
       return { ev: { type: 'back', from, to: S.id }, rest: L.h0 };
     }
@@ -250,12 +264,10 @@ class Tracker {
     const V = this.verse(id);
     if (back) {
       this.passStart = s;
-      // forfra / nogle ord tilbage: fejl fra og med ord s bedømmes igen, og ord der blev bedømt ud fra lyd efter
-      // at man gik tilbage (fordi appen først troede, man fortsatte), glemmes
-      const tb = times[L.h0] - 0.15;
-      for (const k in V.w) if ((+k >= s && !V.passed.has(+k)) || (V.t[k] != null && V.t[k] >= tb)) { delete V.w[k]; V.passed.delete(+k); delete V.t[k]; }
+      // forfra / nogle ord tilbage: fejl fra og med ord s bedømmes igen, de grønne ord bliver stående, og ord der blev bedømt
+      // ud fra lyd efter at man gik tilbage (fordi appen først troede, man fortsatte), glemmes
+      this.keep(V, times[L.h0] - 0.15, s);
       for (const k in V.ev) if (+k >= s) delete V.ev[k];
-      for (const k of [...V.passed]) if (k >= s) V.passed.delete(k); // læses igen, så bedømmes igen (farven står, til det er sket)
       this.next = s;
       this.anchor = Math.max(this.anchor, times[L.h0] - 0.3); // det gamle forsøg skal ikke med i næste vindue
       this.wt = this.wt.filter(([tt, k]) => tt < times[L.h0] - 0.3 && k < s);
@@ -337,7 +349,7 @@ class Tracker {
       V.w[k] = y; if (y.ok && !(this.mode === 'hifz' && y.doubt && !final)) V.passed.add(k); // usikkert godkendt: et senere vindue må stadig finde fejlen
       const tk = tOf && tOf(k); if (tk != null) V.t[k] = tk;
     }
-    V.heard = H.join(''); V.ref = ref;
+    V.heard = H.join(''); V.ref = ref; V.d = Date.now(); V.n = nW;
   }
   // efterprøv ordene sJ..eJ mod lyden (se verify i core.js). span: [fra, til] i sekunder
   verifyWords(ref, H, span, aya, V, s, sJ, eJ, eR, final) {
@@ -377,6 +389,7 @@ function stopVowel(word, H, probs) {
   }
   return null;
 }
+const PRACTICE = 30 * 60 * 1000; // så længe huskes de grønne ord i et vers, der ikke er helt grønt, når man starter en ny optagelse
 const EV_MAX = 6; // så ét vindue ikke kan afgøre det alene
 const HIFZ_MINJ = 0.7; // hifz: en tydelig ordfejl tæller, også når modellen ikke er helt sikker på nabo-lydene
 const MARK = new Set(['ڇ', 'ـ', 'ۜ', 'ؙ', '۪', 'ٲ']);
