@@ -5,6 +5,21 @@ Unmodified model file. Base encoder: tarteel-ai/whisper-base-ar-quran (Apache-2.
 core.js contains a JavaScript translation of imam.py from the same repository (Apache-2.0), with Danish messages.
 The reference files in ref/ were generated with quran-transcript 0.6.4 (MIT).
 
+hifz-v3-int8.onnx: fine-tuned from HisnLabs Tajweed v2 (Apache-2.0) on recordings from tarteel-ai/tlog
+(Tarteel user recitations, CC BY 4.0, https://huggingface.co/datasets/tarteel-ai/tlog), phoneme CTC head only,
+weights averaged with the previous round (same data, CC BY 4.0), then 8-bit dynamically quantized. Used for Hifz mode. The training labels were written by Quran Muaalem v3.2
+(https://huggingface.co/obadx/muaalem-model-v3_2, Copyright (c) 2025 obadx and contributors), so this file is a
+"Model Derivative" of it and is distributed under the Quran Muaalem License (QML) 1.0, see QML-LICENSE.txt:
+the AI advisory notice must be shown to users, no advertisements, use in accordance with Islamic Sharia, and a free
+path if a fee is ever charged.
+
 hifz-v2-int8.onnx: fine-tuned from HisnLabs Tajweed v2 (Apache-2.0) on recordings from tarteel-ai/tlog
 (Tarteel user recitations, CC BY 4.0, https://huggingface.co/datasets/tarteel-ai/tlog), phoneme CTC head only,
 with made-up skipped/swapped words for training, then 8-bit dynamically quantized. Used for Hifz mode.
+(previous version of the Hifz model, kept for pages that are still open)
+
+AI Advisory Notice
+This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only
+and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only
+received through oral transmission (mushafahah).
+هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.

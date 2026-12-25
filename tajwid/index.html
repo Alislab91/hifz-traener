@@ -205,6 +205,8 @@ dialog#menu{width:min(440px,94vw)}
 #text .w.ok:not(.nx),#text .w.ja:not(.nx),#text .w.kh:not(.nx){background:none!important;box-shadow:none!important}
 #text .w.ok{color:var(--ok)!important}#text .w.ok *{color:inherit!important}
 #text .w.ja{color:var(--bad)!important}#text .w.kh{color:var(--skip)!important}
+dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(440px,92vw);color:var(--ink);background:#fff}dialog#aiN::backdrop{background:rgb(0 0 0/.35)}dialog#aiN h3{margin:0 0 8px}dialog#aiN .aiT{border:0;padding:0;margin:0;color:var(--ink)}dialog#aiN .aiT p:not(.arN){font-size:16px}dialog#aiN #aiOk{width:100%;height:42px;margin-top:10px}
+.guide .arN{font:18px/1.8 "Amiri Quran","Geeza Pro",serif;text-align:right}
 </style>
 </head>
 <body>
@@ -249,8 +251,13 @@ dialog#menu{width:min(440px,94vw)}
 <dialog id="pop"><button id="popX" class="x" aria-label="Luk">✕</button><div id="popB"></div><button id="popS" class="tjb">🔊 Hør ordet</button></dialog>
 
 
+<dialog id="aiN"><h3>Før du begynder</h3>
+<div class="note guide aiT"><p>Denne Koran-lærer er en model med kunstig intelligens, som kan tage fejl. Den er kun til hjælp, og du må ikke forlade dig på den. Den erstatter ikke en dygtig lærer med tilladelse til at undervise, for Koranen læres kun ved mundtlig overlevering (mushafaha).</p><p class="arN" lang="ar" dir="rtl">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p></div>
+<button id="aiOk" class="tjb">Forstået</button></dialog>
 <dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Sådan bruger du appen</h3>
 <div class="note guide">
+  <h4>Appen er en hjælp, ikke en lærer</h4>
+  <p>Denne Koran-lærer er en model med kunstig intelligens, som kan tage fejl. Den er kun til hjælp, og du må ikke forlade dig på den. Den erstatter ikke en dygtig lærer med tilladelse til at undervise, for Koranen læres kun ved mundtlig overlevering (mushafaha).</p><p class="arN" lang="ar" dir="rtl">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
   <h4>To måder at øve på</h4>
   <p><b>Hifz (udenad)</b> er til at øve det, du kan udenad. Teksten er skjult, og ordene kommer frem, efterhånden som du læser dem rigtigt. Kun tydelige fejl tæller: et forkert ord, et forkert bogstav eller en forkert vokal, eller et ord du springer over.</p>
   <p><b>Tajwed</b> er reglerne for, hvordan Koranen skal udtales rigtigt, fx hvor lyden er nasal (ghunna), hvor bogstaver smelter sammen (idgham), og hvor vokaler trækkes lange (madd). I Tajwed-tilstand står teksten fremme, og appen tjekker også disse regler.</p>
@@ -276,17 +283,17 @@ dialog#menu{width:min(440px,94vw)}
   </ul>
   <p>Tryk på et ord for at høre det. Tryk på et andet vers for at vælge det.</p>
   <h4>Godt at vide</h4>
-  <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server, og lyden sendes ingen steder hen. Modellen kan tage fejl og erstatter ikke en lærer.</p>
+  <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server, og lyden sendes ingen steder hen.</p>
   <p class="sm"><a href="../klassisk.html">Gammel hifz-version</a> · <button id="fileB" type="button" class="linkb">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden></p>
   <div class="legend" id="legend" hidden></div>
-  <p class="sm">Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwed-farver fra @quran.ws/tajwid-annotations (CC BY 4.0). Side- og linjeinddeling som i Madina-mushaffen (Quran.com, via zonetecde/mushaf-layout).</p>
+  <p class="sm">Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Hifz-modellen er trænet videre på optagelser fra <a href="https://huggingface.co/datasets/tarteel-ai/tlog">Tarteel TLOG</a> (CC BY 4.0) med <a href="https://huggingface.co/obadx/muaalem-model-v3_2">Quran Muaalem</a> som lærer (<a href="model/QML-LICENSE.txt">Quran Muaalem License 1.0</a>). Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwed-farver fra @quran.ws/tajwid-annotations (CC BY 4.0). Side- og linjeinddeling som i Madina-mushaffen (Quran.com, via zonetecde/mushaf-layout).</p>
 </div>
 </dialog>
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=7"></script>
-<script src="track.js?v=7"></script>
+<script src="core.js?v=8"></script>
+<script src="track.js?v=8"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -299,7 +306,7 @@ const isText = t => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
 let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
 let oldM = false, strict = true, modelF = '';
 const strictO = () => strict ? { minP: 0, minJ: 0, soft: 0 } : { minP: undefined, minJ: undefined, soft: 1.5 }; // soft: hvor meget tydeligere en fejl skal være, før ordet bliver rødt
-const modelFile = () => (mode === 'hifz' && !oldM) ? 'model/hifz-v2-int8.onnx' : 'model/model-int8.onnx';
+const modelFile = () => (mode === 'hifz' && !oldM) ? 'model/hifz-v3-int8.onnx' : 'model/model-int8.onnx';
 let sess = null, modelP = null, rec = false, sel = -1;
 const RES = {}; // vers-id -> {out, heard, ref}
 const tempo = [];
@@ -521,7 +528,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=7'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=8'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
@@ -592,14 +599,14 @@ async function handle(evs) {
   }
   if (moved && trk.cur !== cur) await go(trk.cur, true); else render();
 }
-let busy = false, want = 0, lastStep = 0;
-function schedule(final) { want = Math.max(want, final ? 2 : 1); if (!busy) pump(); }
+let busy = false, want = 0, lastStep = 0, pauseT = 0;
+function schedule(final) { if (final) pauseT = trk.now(); want = Math.max(want, final ? 2 : 1); if (!busy) pump(); }
 async function pump() {
   busy = true;
   try {
     while (want) {
       const f = want === 2; want = 0; lastStep = trk.now();
-      try { await loadModel(); await handle(await trk.step(f)); } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); }
+      try { await loadModel(); await handle(await trk.step(f, pauseT)); } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); }
     }
   } finally { busy = false; }
 }
@@ -754,6 +761,10 @@ $('saveB').onclick = async () => {
   T.addEventListener('touchcancel', () => { on = false; T.style.transform = ''; });
 }
 $('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); saveRes(); } for (const k in RES) delete RES[k]; for (const k in HINT) delete HINT[k]; tempo.length = 0; sel = -1; if (!rec) st(IDLE); render(); };
+// AI-advarslen vises før første brug (krav fra licensen til den model, vores Hifz-model har lært af) og findes altid i vejledningen
+{ let seen = false; try { seen = localStorage.getItem('tajwid.ai') === '1'; } catch (e) {} if (!seen) $('aiN').showModal(); }
+$('aiN').oncancel = e => e.preventDefault();
+$('aiOk').onclick = () => { try { localStorage.setItem('tajwid.ai', '1'); } catch (e) {} $('aiN').close(); };
 $('infoB').onclick = () => { $('menu').close(); $('info').showModal(); };
 $('infoX').onclick = () => $('info').close();
 $('menuB').onclick = () => $('menu').showModal(); $('menuX').onclick = () => $('menu').close();

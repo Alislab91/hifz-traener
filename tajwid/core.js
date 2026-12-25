@@ -450,7 +450,16 @@ const LONGOF = { 'َ': 'ا', 'ُ': 'ۥ', 'ِ': 'ۦ' }, NASAL = new Set(['ن', '�
 const CONS = PHONEMES.slice(0, 28), WEAK_END = new Set(['ه', 'ت', 'ا', 'ء', 'ن']);
 // hvor meget bedre den forkerte udtale skal passe, før ordet er rødt. Modellen er trænet på rigtige oplæsninger og gætter helst
 // på den rigtige tekst; derfor er kravet lavt, hvor forvekslinger er sjældne (vokaler, tanwin), og højere, hvor lyde ligner hinanden
-const NEED = { vowel: -1, tanwin: -1.5, novowel: 2, letter: 3, gone: 3, word: 4, endvowel: 1 };
+const NEED = { vowel: -0.75, tanwin: -1.25, novowel: 5, letter: 4, gone: 4, word: 5, endvowel: 1.25 };
+// sådan kan et ord lyde, når man standser efter det: endelsen falder væk, -an bliver til langt a, t (ta marbuta) til h
+function waqfForms(w) {
+  const n = w.length, tan = w[n - 1] === 'ن' && HARAKAT.has(w[n - 2]); let e = n;
+  if (tan) e = n - 2; else if (HARAKAT.has(w[n - 1])) e = n - 1;
+  else { let j = n; while (j && LONG.has(w[j - 1])) j--; if (j < n && HARAKAT.has(w[j - 1]) && w[j - 2] === 'ه') e = j - 1; }
+  if (e === n || e < 2) return [];
+  const o = [w.slice(0, e)]; if (w[e - 1] === 'ت') o.push([...w.slice(0, e - 1), 'ه']); if (tan && w[n - 2] === 'َ') o.push([...w.slice(0, n - 1), 'ا', 'ا']);
+  return o;
+}
 // ref: {phonemes, spans}; ks: de ord (i ref), der skal bedømmes; heardOf(k): hvad modellen skrev for ordet; stopAt: ordet, læseren standsede efter
 function verify(lp, F, ref, ks, o = {}) {
   const ph = ref.phonemes, L = new Lat(lp, F, ph.map(c => IX[c]), o.openStart || 0, !!o.openEnd), out = {}, soft = o.soft || 0;
@@ -463,8 +472,8 @@ function verify(lp, F, ref, ks, o = {}) {
   };
   for (const k of ks) {
     const [a, z] = ref.spans[k], stop = paused(k); let best = null, top = {};
-    const t = (kind, i, j, Q, got) => {
-      const r = L.swap(i, j, Q.map(q => IX[q])) - L.tot; if (!(top[kind] >= r)) top[kind] = r;
+    const t = (kind, i, j, Q, got, ok = 0) => {
+      const r = L.swap(i, j, Q.map(q => IX[q])) - L.tot - ok; if (!(top[kind] >= r)) top[kind] = r;
       const over = r - NEED[kind] - soft; if (over > 0 && (!best || over > best.over)) best = { over, r, kind, i, want: ph.slice(i, j).join(''), got };
     };
     for (let i = a; i < z;) {
@@ -485,13 +494,18 @@ function verify(lp, F, ref, ks, o = {}) {
     }
     let hw = o.heardOf && o.heardOf(k); // et helt andet ord: prøv det, modellen selv hørte
     if (hw && (stop || z >= ph.length)) { hw = hw.slice(); while (hw.length > 2 && (HARAKAT.has(hw[hw.length - 1]) || LONG.has(hw[hw.length - 1])) && hw[hw.length - 1] !== ph[z - 1]) hw.pop(); } // læst videre: endelsen er ikke med i referencen
-    if (hw && hw.length >= 2 && stripLen(hw) !== stripLen(ph.slice(a, z))) t('word', a, z, hw, hw.join(''));
+    const wq = stop && z < ph.length ? waqfForms(ph.slice(a, z)) : []; // standset midt i verset: ordet uden endelse er lige så rigtigt
+    if (hw && hw.length >= 2 && ![ph.slice(a, z), ...wq].some(w => stripLen(w) === stripLen(hw))) {
+      const ok = Math.max(L.tot, ...wq.map(w => L.swap(a, z, w.map(c => IX[c])))) - L.tot;
+      t('word', a, z, hw, hw.join(''), ok);
+    }
     let end = null; // versets sidste ord: vokalen må falde væk, men udtaler man en vokal, skal det være den rigtige
     if (o.endVowel && k === ref.spans.length - 1 && !best) {
       const tail = q => Math.max(...[[q], [q, LONGOF[q], LONGOF[q]], [q, 'ن']].map(Q => L.swap(z, z, Q.map(c => IX[c])))), ok = Math.max(L.tot, tail(o.endVowel.exp));
       for (const q of HARAKAT) if (q !== o.endVowel.exp) { const r = tail(q) - ok; if (!(top.endvowel >= r)) top.endvowel = r; if (r > NEED.endvowel + soft && (!end || r > end.r)) end = { r, got: q, exp: o.endVowel.exp }; }
     }
-    out[k] = { best, top, end };
+    let over = -99; for (const n in top) over = Math.max(over, top[n] - NEED[n] - soft); // over 0: en forkert udtale passer klart bedre
+    out[k] = { best, top, end, over };
   }
   return out;
 }

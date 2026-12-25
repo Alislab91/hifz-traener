@@ -125,27 +125,29 @@ class Tracker {
   // når man når til det. Ellers ville et ord, der engang var rigtigt, aldrig kunne blive rødt igen.
   begin(id) { this.old = new Set(Object.keys(this.V).map(Number)); this.setVerse(id); this.enter(id); }
   // læseren går ind i verset: gamle resultater fjernes; er det allerede læst i denne oplæsning, bliver farverne stående, til ordene er bedømt igen
-  enter(id) { if (this.old.delete(id)) this.clear(id); else if (this.V[id]) this.V[id].passed.clear(); }
-  verse(id) { return this.V[id] || (this.V[id] = { w: {}, t: {}, passed: new Set(), heard: '', ref: null }); }
+  enter(id) { if (this.old.delete(id)) this.clear(id); else if (this.V[id]) { this.V[id].passed.clear(); this.V[id].ev = {}; } }
+  verse(id) { return this.V[id] || (this.V[id] = { w: {}, t: {}, passed: new Set(), ev: {}, heard: '', ref: null }); }
   clear(id) { if (id == null) this.V = {}; else delete this.V[id]; }
   push(x) {
     if (this.n + x.length > this.buf.length) { const keep = SR * 20, b = new Float32Array(this.buf.length); b.set(this.buf.subarray(this.n - keep, this.n)); this.buf = b; this.n = keep; }
     this.buf.set(x, this.n); this.n += x.length; this.N += x.length;
   }
-  audioFrom(t) { const k = Math.max(0, Math.round((this.N / SR - t) * SR)); return this.buf.slice(Math.max(0, this.n - k), this.n); }
+  audioFrom(t, to = this.now()) { const e = Math.max(0, this.n - Math.round((this.N / SR - to) * SR)), k = Math.max(0, Math.round((to - t) * SR)); return this.buf.slice(Math.max(0, e - k), e); }
   async full(id) {
     if (!this.cache[id]) { const aya = await this.o.refOf(id), n = aya.w.length; this.cache[id] = { aya, f: C.decodeSeg(aya.g['0,' + n], aya.w, 0, n) }; }
     return this.cache[id];
   }
   posAt(t) { let k = 0; for (const [tt, w] of this.wt) if (tt <= t + 1e-6) k = w; return k; }
   // Ét tjek. final = der er lige holdt pause (eller man trykkede stop). Giver hændelser: {type:'advance'|'back', from, to}
-  async step(final) {
-    const now = this.now();
+  // at: hvornår pausen var. Regner telefonen stadig på det forrige, kan læseren være gået videre; den lyd må ikke med,
+  // for så ville et halvt ord til sidst blive bedømt, som om man var standset der
+  async step(final, at) {
+    const now = final && at != null ? Math.min(at, this.now()) : this.now(); this.at = now;
     if (now - this.anchor < 0.35) return [];
     let t0;
     { const target = Math.max(0, Math.min(this.pos - 2, this.next - 1)); /* vinduet skal dække ord, der endnu ikke er bedømt */ let tw = null; for (const [t, k] of this.wt) if (k === target) tw = t;
       t0 = tw != null ? Math.min(tw - 0.25, now - 3) : now - 10; t0 = Math.max(t0, this.anchor, now - 10); }
-    let audio = this.audioFrom(t0);
+    let audio = this.audioFrom(t0, now);
     let peak = 0; for (let k = 0; k < audio.length; k++) peak = Math.max(peak, Math.abs(audio[k]));
     if (peak < 1e-4) return [];
     const g = Math.min(0.5 / peak, 60); if (g !== 1) for (let k = 0; k < audio.length; k++) audio[k] *= g;
@@ -235,7 +237,8 @@ class Tracker {
     // passer det hørte ikke godt nok til verset (fx et andet vers, eller noget helt andet), bedømmes intet
     { const Pp = P.slice(L.p0, L.p1), Hh = H.slice(L.h0, L.h1), d = C.distance(Pp, Hh), len = Math.max(Pp.length, Hh.length);
       const expected = L.kind === 'start' && start[L.p0] === 0 && L.h0 < 4;
-      if (len < 4 || d > 0.35 * len || (!expected && Pp.length < 10)) { this.dbg = (this.dbg || '') + ' usikker'; return null; } }
+      const stray = this.next === 0 && !this.wt.length && L.p0 > cs.off && Pp.length < 8; // et par lyde midt i et vers, der ikke er begyndt på: støj eller en bemærkning, ikke oplæsning
+      if (len < 4 || d > 0.35 * len || stray || (!expected && Pp.length < 10)) { this.dbg = (this.dbg || '') + ' usikker'; return null; } }
     const sp = cs.f.spans, nW = sp.length, aya = cs.aya;
     const loc = p => p - cs.off;
     const mid = k => (times[k - 1] + times[k]) / 2, tA = L.h0 > 0 ? mid(L.h0) : Math.max(Math.min(t0, times[0] - 0.06), times[0] - 0.4);
@@ -251,6 +254,7 @@ class Tracker {
       // at man gik tilbage (fordi appen først troede, man fortsatte), glemmes
       const tb = times[L.h0] - 0.15;
       for (const k in V.w) if ((+k >= s && !V.passed.has(+k)) || (V.t[k] != null && V.t[k] >= tb)) { delete V.w[k]; V.passed.delete(+k); delete V.t[k]; }
+      for (const k in V.ev) if (+k >= s) delete V.ev[k];
       for (const k of [...V.passed]) if (k >= s) V.passed.delete(k); // læses igen, så bedømmes igen (farven står, til det er sket)
       this.next = s;
       this.anchor = Math.max(this.anchor, times[L.h0] - 0.3); // det gamle forsøg skal ikke med i næste vindue
@@ -285,7 +289,7 @@ class Tracker {
     if (eJ >= sJ) this.judge(id, s, sJ, eJ, H.slice(L.h0), probs.slice(L.h0), times.slice(L.h0), final, final && eJ === e, tOf, e, [tA, Infinity]);
     if (ends) {
       this.missed(id, this.passStart || 0, nW);
-      this.passStart = 0; this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; if (this.cur !== id) this.enter(this.cur);
+      this.passStart = 0; this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.at; /* ikke now(): det, der er sagt, mens modellen regnede, hører til næste vers */ this.wt = []; this.pos = 0; this.next = 0; if (this.cur !== id) this.enter(this.cur);
       return { ev: { type: 'advance', from: id, to: this.cur, done: true }, rest: null };
     }
     return { ev: { type: 'pos', id, word: e, from: s }, rest: null };
@@ -319,8 +323,11 @@ class Tracker {
       let y = x;
       if (chk) {
         const c = chk[k - s], notes = x.notes.filter(n => n.rule === 'word');
-        if (!notes.length && c && c.best) notes.push(C.verifyNote(c.best));
-        if (!notes.length && c && c.end) notes.push(stopNote(c.end.exp, c.end.got));
+        if (!notes.length && c) { // samme ord høres i flere overlappende vinduer: gennemsnittet afgør det, ikke det seneste vindue alene
+          const e = V.ev[k] || (V.ev[k] = { n: 0, sum: 0, top: 0, note: null }), nt = c.best ? C.verifyNote(c.best) : c.end ? stopNote(c.end.exp, c.end.got) : null;
+          e.n++; e.sum += Math.max(-EV_MAX, Math.min(EV_MAX, c.over)); if (nt && c.over >= e.top) { e.top = c.over; e.note = nt; }
+          if (e.sum > 0 && e.note) notes.push(e.note);
+        }
         y = Object.assign({}, x, { notes, ok: !notes.length, madd: [], doubt: !!(c && c.near) });
       } else if (this.mode === 'hifz') {
         const notes = x.notes.filter(n => hifzErr(n, (final && k === eJ) || x.stop || k === nW - 1));
@@ -370,6 +377,7 @@ function stopVowel(word, H, probs) {
   }
   return null;
 }
+const EV_MAX = 6; // så ét vindue ikke kan afgøre det alene
 const HIFZ_MINJ = 0.7; // hifz: en tydelig ordfejl tæller, også når modellen ikke er helt sikker på nabo-lydene
 const MARK = new Set(['ڇ', 'ـ', 'ۜ', 'ؙ', '۪', 'ٲ']);
 const SOFT = new Set(['ا', 'ه', 'ۥ', 'ۦ', 'ء', 'َ', 'ُ', 'ِ', 'ت', 'ن']);
