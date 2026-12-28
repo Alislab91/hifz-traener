@@ -209,6 +209,8 @@ dialog#menu{width:min(440px,94vw)}
 #text .w.ok:not(.nx),#text .w.ja:not(.nx),#text .w.kh:not(.nx){background:none!important;box-shadow:none!important}
 #text .w.ok{color:var(--ok)!important}#text .w.ok *{color:inherit!important}
 #text .w.ja{color:var(--bad)!important}#text .w.kh{color:var(--skip)!important}
+#text.hide .w.hd.ja{color:transparent!important;background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) 0 calc(100% - .28em)/100% 3px no-repeat!important}
+#text.hide .w.hd.ja.nx{background-color:#c9e2dd!important}
 dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(440px,92vw);color:var(--ink);background:#fff}dialog#aiN::backdrop{background:rgb(0 0 0/.35)}dialog#aiN h3{margin:0 0 8px}dialog#aiN .aiT{border:0;padding:0;margin:0;color:var(--ink)}dialog#aiN .aiT p:not(.arN){font-size:16px}dialog#aiN #aiOk{width:100%;height:42px;margin-top:10px}
 .guide .arN{font:18px/1.8 "Amiri Quran","Geeza Pro",serif;text-align:right}
 /* siden med Tajwed-regler: fylder hele skærmen */
@@ -291,7 +293,7 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
     <li>Vælg surah, juz eller vers øverst, eller bladr ved at trække i siden.</li>
     <li>Tryk på den grønne mikrofonknap og læs det markerede vers. Knappen bliver rød, mens appen lytter. Den slukker selv, når du ikke har læst i 60 sekunder.</li>
     <li>Appen følger med, mens du læser, og går selv videre til næste vers. Læser du et vers forfra, følger den med tilbage.</li>
-    <li>Er teksten vist, finder appen selv det vers, du læser, i hele Koranen. Er teksten skjult, bliver den i verset, også når du laver en fejl. Glemmer du op til 5 ord, bliver de røde, og appen følger med videre.</li>
+    <li>Er teksten vist, finder appen selv det vers, du læser, i hele Koranen. Er teksten skjult, bliver den i verset, også når du laver en fejl. Glemmer du op til 5 ord, bliver de røde, og appen følger med videre. Læser du et helt andet ord end det, der står, kommer der en rød streg, og ordet bliver ikke vist, før du er kommet videre eller trykker på ‹.</li>
   </ol>
   <h4>Farverne</h4>
   <ul class="cl">
@@ -319,10 +321,10 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=11"></script>
-<script src="track.js?v=12"></script>
+<script src="core.js?v=12"></script>
+<script src="track.js?v=13"></script>
 <script src="gem.js?v=2"></script>
-<script src="model.js?v=1"></script>
+<script src="model.js?v=2"></script>
 <script src="farver.js?v=11"></script>
 <script src="tegn.js?v=13"></script>
 <script src="regler.js?v=11"></script>
@@ -506,7 +508,7 @@ function render() {
   let html = '';
   // hifz: kun ord læst rigtigt i rækkefølge kommer frem; kun det ord, man er nået til, kan blive rødt (uden at vise det)
   const pre = hifzPrefix();
-  const nx = Math.max(nextWord(), HINT[cur] || 0), late = lately();
+  const nx = Math.max(nextWord(), HINT[cur] || 0), late = lately(), un = unseen();
   let open = 0;
   const rows = MUSH && MUSH[view - 1], starts = {};
   if (rows) rows.forEach((r, j) => { if (Array.isArray(r)) starts[r[0] + ':' + r[1]] = j; });
@@ -518,9 +520,10 @@ function render() {
     if (lines && starts[w.id + ':' + w.k] != null) { if (open) { put('</span>'); open = 0; } li = starts[w.id + ':' + w.k]; }
     else if (!lines && w.su >= 0 && i > 0) { if (open) { html += '</span>'; open = 0; } html += `<div class="sh">${esc(Q[w.su][0])}</div>`; }
     if (open !== w.id) { if (open) put('</span> '); put(`<span class="vs${w.id === cur ? ' ca' : ''}">`); open = w.id; }
-    let c = STOPS.test(w.t) ? 'w wq' : 'w';
+    let c = STOPS.test(w.t) ? 'w wq' : 'w'; const no = un[w.id] && un[w.id].includes(w.k);
     let r = byW[w.id] && byW[w.id][w.k]; if (rest && r && !r.ja && !r.n) r = null; // mikrofonen er slukket: kun fejlene bliver stående
-    if (!r && w.k < (HINT[w.id] || 0)) c += w.id === cur ? ' ht' : ''; // vist med pil-knapperne
+    if (no) c += ' hd ja'; // rød streg, men ikke ordet
+    else if (!r && w.k < (HINT[w.id] || 0)) c += w.id === cur ? ' ht' : ''; // vist med pil-knapperne
     else if (r && w.id !== cur && !r.ja && !r.n && !late.has(w.id)) c += ''; // læst rigtigt for mere end KEEP vers siden: almindelige farver igen (kun fejl bliver stående)
     else if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja' : ' ok') : ' hd'; // fejl vises med rødt (ordet står der)
     else if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
@@ -646,19 +649,21 @@ const resKey = () => 'res_' + mode;
 function saveRes() {
   if (!trk) return;
   try {
-    const o = {};
-    for (const id in trk.V) { const V = trk.V[id], w = {}; for (const k in V.w) { const x = V.w[k]; w[k] = { ok: x.ok, n: x.notes.map(n => ({ rule: n.rule, severity: n.severity, msg: n.msg })) }; } if (Object.keys(w).length) o[id] = { w, p: [...V.passed], d: V.d, n: V.n }; }
+    const o = {}, S = trk.unseen(); // S: ord, der ikke må vises
+    for (const id in trk.V) { const V = trk.V[id], w = {}; for (const k in V.w) { const x = V.w[k]; w[k] = { ok: x.ok, n: x.notes.map(n => ({ rule: n.rule, severity: n.severity, msg: n.msg })) }; if (S[id] && S[id].includes(+k)) w[k].h = 1; } if (Object.keys(w).length) o[id] = { w, p: [...V.passed], d: V.d, n: V.n }; }
     localStorage.setItem(resKey(), JSON.stringify(o));
   } catch (e) { console.warn(e); }
 }
 function restoreRes() {
   if (!trk) return;
   let o = {}; try { o = JSON.parse(localStorage.getItem(resKey()) || '{}'); } catch (e) {}
-  trk.clear();
+  trk.clear(); trk.settled = true;
   rest = true; // siden er åbnet igen, eller øvelsen er skiftet: der læses ikke
-  for (const id in o) { if (!Object.values(o[id].w).some(x => !x.ok)) continue; const V = trk.verse(+id); V.passed = new Set(o[id].p); V.d = o[id].d || 0; V.n = o[id].n || 0; for (const k in o[id].w) { const x = o[id].w[k]; V.w[k] = { index: +k, ok: x.ok, notes: x.n, madd: [], stop: false, word: '' }; } }
+  for (const id in o) { if (!Object.values(o[id].w).some(x => !x.ok)) continue; const V = trk.verse(+id); V.passed = new Set(o[id].p); V.d = o[id].d || 0; V.n = o[id].n || 0; for (const k in o[id].w) { const x = o[id].w[k]; V.w[k] = { index: +k, ok: x.ok, notes: x.n, hid: !!x.h, madd: [], stop: false, word: '' }; } }
 }
-function nextWord() { return trk && trk.cur === cur && !rest ? trk.next : 0; }
+function nextWord() { return trk && trk.cur === cur && !rest ? Math.min(trk.next, ...(unseen()[cur] || [])) : 0; } // blev der læst et helt andet ord, venter markeringen dér
+// ord, der blev læst som noget helt andet: er teksten skjult, vises de ikke, før læseren er kommet videre eller har brugt pilen (se track.js)
+function unseen() { const S = trk && hide ? trk.unseen() : {}; for (const id in S) S[id] = S[id].filter(k => k >= (HINT[id] || 0)); return S; }
 function syncRes() { saveRes(); for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
 // de vers, der sidst er læst i denne oplæsning (ud over det nuværende): de bliver ved med at være grønne
 const KEEP = 5;
@@ -703,7 +708,7 @@ function beep() {
 }
 
 // ---------- gemte læsninger (gem.js): kun på telefoner, der er åbnet med det private link ----------
-const gemInfo = () => ({ app: 13, tilstand: mode, vers: cur, skjult: hide, streng: strict, gammel: oldM });
+const gemInfo = () => ({ app: 14, tilstand: mode, vers: cur, skjult: hide, streng: strict, gammel: oldM });
 // ordene, der er bedømt siden da: vers -> ord -> [rigtigt, tid i læserens ur, [regel, hvad appen skrev]…]
 function gemWords(since) {
   const o = {};

@@ -538,13 +538,27 @@ function verify(lp, F, ref, ks, o = {}) {
   }
   return out;
 }
+// Hvor meget ligner det hørte ordet? 1: samme konsonanter i samme rækkefølge, 0: intet til fælles. Lyde, der ofte forveksles, tæller næsten som ens.
+// Under OTHER er det et andet ord end det, der står
+const ALIKE = ['طتدج', 'ضدظذز', 'صسزثش', 'قكغخ', 'حهخ', 'ءعه', 'لنرم'], OTHER = 0.85;
+function likeness(want, heard) {
+  const bone = p => { let q = [...p].map(c => c === 'ں' ? 'ن' : c).filter((c, i, a) => c !== a[i - 1] && PHONEMES.indexOf(c) >= 0 && PHONEMES.indexOf(c) < 28); return q; };
+  let a = bone(want), b = bone(heard); if (a.length > 3 && b.length > 2 && a[0] === 'ل' && b[0] === 'ل') { a = a.slice(1); b = b.slice(1); } // bestemt artikel siger ikke noget om ordet
+  if (!a.length || !b.length) return a.length === b.length ? 1 : 0;
+  const D = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    const s = a[i - 1] === b[j - 1] ? 1 : ALIKE.some(g => g.includes(a[i - 1]) && g.includes(b[j - 1])) ? 0.75 : 0;
+    D[i][j] = Math.max(D[i - 1][j], D[i][j - 1], D[i - 1][j - 1] + s);
+  }
+  return 2 * D[a.length][b.length] / (a.length + b.length);
+}
 function verifyNote(b) {
   if (b.kind === 'vowel') { const e = [...b.want][0]; return { rule: 'vowel', severity: 'jali', expected: e, heard: b.got, pos: b.i, msg: msg('vowel', { want: { ar: VOWEL[e][0], da: VOWEL[e][1] }, heard: { ar: VOWEL[b.got][0], da: VOWEL[b.got][1] } }) }; }
   const kind = b.kind === 'tanwin' ? 'added' : b.kind === 'novowel' || b.kind === 'gone' ? 'dropped' : 'letter';
   const k = kind === 'added' ? { heard: b.got } : kind === 'dropped' ? { want: b.want } : { want: b.want, heard: b.got };
-  return { rule: kind, severity: 'jali', expected: kind === 'added' ? '' : b.want, heard: kind === 'dropped' ? '' : b.got, pos: b.i, sure: true, msg: msg(kind, k) };
+  return { rule: kind, severity: 'jali', expected: kind === 'added' ? '' : b.want, heard: kind === 'dropped' ? '' : b.got, pos: b.i, sure: true, other: b.kind === 'word' && likeness(b.want, b.got) < OTHER, msg: msg(kind, k) };
 }
 
-const api = { Lat, IX, waqfForms, pauseSeg, verify, verifyNote, NEED, stripLen, boundaries, PHONEMES, logMel, hear, distance, editops, opcodes, recited, listen, decodeSeg, join, SR };
+const api = { likeness, Lat, IX, waqfForms, pauseSeg, verify, verifyNote, NEED, stripLen, boundaries, PHONEMES, logMel, hear, distance, editops, opcodes, recited, listen, decodeSeg, join, SR };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tajwid = api;
 })(typeof self !== 'undefined' ? self : this);

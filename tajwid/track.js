@@ -181,10 +181,25 @@ class Tracker {
   // ny oplæsning (der er trykket på mikrofonen): alt bedømmes forfra
   begin(id) {
     const was = id === this.cur ? this.next : 0; // blev der slukket midt i verset, fortsætter læseren måske derfra
-    this.clear(); this.setVerse(id); if (was) this.land = was;
+    this.settled = false; this.clear(); this.setVerse(id); if (was) this.land = was;
   }
   // oplæsningen er slut: kun fejlene huskes
-  settle() { for (const id in this.V) { const V = this.V[id]; V.passed.clear(); for (const k in V.w) if (V.w[k].ok) { delete V.w[k]; delete V.t[k]; } if (!Object.keys(V.w).length) this.clear(id); } }
+  settle() {
+    const S = this.unseen(); for (const id in S) for (const k of S[id]) this.V[id].w[k].hid = true;
+    this.settled = true;
+    for (const id in this.V) { const V = this.V[id]; V.passed.clear(); for (const k in V.w) if (V.w[k].ok) { delete V.w[k]; delete V.t[k]; } if (!Object.keys(V.w).length) this.clear(id); }
+  }
+  // Ord, der ikke må vises, når teksten er skjult: der blev læst et helt andet ord (eller intet), og læseren er ikke kommet rigtigt videre endnu.
+  // Så snart et senere ord er genkendt, er ordet sprunget over og kan vises som en fejl. -> { vers: [ordnumre] }
+  unseen() {
+    const out = {}, add = (id, k) => (out[id] || (out[id] = [])).push(+k);
+    if (this.settled) { for (const id in this.V) for (const k in this.V[id].w) if (this.V[id].w[k].hid) add(id, k); return out; }
+    for (const id of [this.cur, this.cur - 1]) {
+      const V = this.V[id], ks = V ? Object.keys(V.w).sort((a, b) => b - a) : [];
+      for (const k of ks) { const x = V.w[k]; if (x.ok || !x.notes.some(n => n.other || n.rule === 'word')) return out; add(id, k); }
+    }
+    return out;
+  }
   // Læseren går ind i verset. Er det læst før i denne oplæsning, beholder de grønne ord deres farve og bedømmes ikke igen;
   // kun resten skal læses rigtigt
   enter(id) {

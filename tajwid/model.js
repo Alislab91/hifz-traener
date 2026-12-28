@@ -59,7 +59,7 @@ const Model = (() => {
   async function inWorker(f, note, prog) {
     const [buf, wasm] = await files(f, note, prog);
     note('Starter modellen…'); drop();
-    w = new Worker('hear-worker.js?v=12');
+    w = new Worker('hear-worker.js?v=13');
     w.onmessage = e => { const g = waits[e.data.id]; delete waits[e.data.id]; if (g) g(e.data); };
     w.onerror = e => { if (e.preventDefault) e.preventDefault(); const W = waits; waits = {}; for (const k in W) W[k]({ err: e.message || 'worker' }); };
     await call({ type: 'init', buf, wasm, paths: paths() }, [buf, wasm], 60000);
