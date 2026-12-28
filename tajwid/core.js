@@ -451,18 +451,41 @@ const CONS = PHONEMES.slice(0, 28), WEAK_END = new Set(['ه', 'ت', 'ا', 'ء', 
 // hvor meget bedre den forkerte udtale skal passe, før ordet er rødt. Modellen er trænet på rigtige oplæsninger og gætter helst
 // på den rigtige tekst; derfor er kravet lavt, hvor forvekslinger er sjældne (vokaler, tanwin), og højere, hvor lyde ligner hinanden
 const NEED = { vowel: -0.75, tanwin: -1.25, novowel: 5, letter: 4, gone: 4, word: 5, endvowel: 1.25 };
-// sådan kan et ord lyde, når man standser efter det: endelsen falder væk, -an bliver til langt a, t (ta marbuta) til h
-function waqfForms(w) {
-  const n = w.length, tan = w[n - 1] === 'ن' && HARAKAT.has(w[n - 2]); let e = n;
-  if (tan) e = n - 2; else if (HARAKAT.has(w[n - 1])) e = n - 1;
-  else { let j = n; while (j && LONG.has(w[j - 1])) j--; if (j < n && HARAKAT.has(w[j - 1]) && w[j - 2] === 'ه') e = j - 1; }
-  if (e === n || e < 2) return [];
-  const o = [w.slice(0, e)]; if (w[e - 1] === 'ت') o.push([...w.slice(0, e - 1), 'ه']); if (tan && w[n - 2] === 'َ') o.push([...w.slice(0, n - 1), 'ا', 'ا']);
+// sådan kan et ord lyde, når man standser efter det (waqf): endelsen falder væk, -an bliver til langt a, og ة til h.
+// w: ordets lyde midt i oplæsningen, hvor tanwin og n kan være gledet over i næste ord (idgham, ikhfa, iqlab); text: ordet, som det skrives.
+// loose: også med endelsen udtalt (det er ikke rigtig waqf, men heller ikke et forkert ord)
+const GLIDE = new Set(['', 'ن', 'ں', '۾', 'و', 'ي', 'ر', 'ل', 'م']);
+function waqfForms(w, text, loose) {
+  const m = [...String(text || '')].filter(c => /[\u0621-\u063A\u0641-\u0652]/.test(c)), tan = m.some(c => c >= '\u064B' && c <= '\u064D'), end = m[m.length - 1] || '', o = [];
+  const last = m.filter(c => c < '\u064B' && !'اى'.includes(c)).pop() || '', bare = end < '\u064B' || end === '\u0652'; // bare: ordet slutter med et bogstav uden vokal
+  if (tan && w[w.length - 1] === 'ِ' && w[w.length - 2] === 'ن') w = w.slice(0, -1); // -uni foran et ord med ٱ
+  const n = w.length; let h = n - 1; while (h >= 0 && !HARAKAT.has(w[h]) && !LONG.has(w[h])) h--; // den sidste vokal
+  const tail = [...new Set(w.slice(h + 1))].join(''), v = w.slice(0, h + 1), add = x => { if (x.length > 1) o.push(x); };
+  if (h < 1) return o;
+  if (!tan && bare) { // det sidste bogstav er gledet over i næste ord: مِن، هُم، أَنفُسَكُم مِّن
+    if ('اى'.includes(end)) { if (tail === '' && w[h] === 'َ') { add([...v, 'ا', 'ا']); if (last === 'و') add([...v, 'و']); } else if (tail === '' && w[h] === 'ُ' && last === 'و') add([...v, 'ۥ', 'ۥ']); else if (tail === '' && HARAKAT.has(w[h])) add([...v, last]); }
+    else if (tail === '' && w[h] === 'ِ' && last === 'ي') add([...v, 'ۦ', 'ۦ']);
+    else if (GLIDE.has(tail) && tail !== last && HARAKAT.has(w[h])) add([...v, last]);
+  } else if (HARAKAT.has(w[h]) && (tail === '' || (tan && GLIDE.has(tail)))) {
+    const e = w.slice(0, h), c = w[h - 1];
+    if (tan && w[h] === 'َ' && last !== 'ة') add([...v, 'ا', 'ا']); else add(c === 'ت' && last === 'ة' ? [...e.slice(0, -1), 'ه'] : e);
+    if (c === 'و' && w[h - 2] === 'ُ') add([...e.slice(0, -1), 'ۥ', 'ۥ']); else if (c === 'ي' && w[h - 2] === 'ِ') add([...e.slice(0, -1), 'ۦ', 'ۦ']); // هُوَ، هِيَ
+    if (loose) { if (c === 'ت') { add(e); add([...e.slice(0, -1), 'ه']); } if (tan) { add(e); add([...v, 'ن']); } if (tail) add(v); }
+    for (const x of o.slice()) if ('قطبجد'.includes(x[x.length - 1])) add([...x, 'ڇ']);
+  } else if (h === n - 1 && (w[h] === 'ۥ' || w[h] === 'ۦ') && last === 'ه') { // ...hu/hi med lang vokal
+    let j = n; while (j && LONG.has(w[j - 1])) j--; if (w[j - 2] === 'ه') add(w.slice(0, j - 1));
+  }
   return o;
 }
-// ref: {phonemes, spans}; ks: de ord (i ref), der skal bedømmes; heardOf(k): hvad modellen skrev for ordet; stopAt: ordet, læseren standsede efter
+// et stykke af verset, der slutter med ord k i stop-form f (når læseren standser et sted uden stoptegn)
+function pauseSeg(seg, k, f) {
+  const [a, z] = seg.spans[k], old = seg.phonemes.slice(a, z); let same = 0; while (same < f.length && f[same] === old[same]) same++;
+  return { words: seg.words.slice(0, k + 1), phonemes: [...seg.phonemes.slice(0, a), ...f], spans: [...seg.spans.slice(0, k), [a, a + f.length]], units: seg.units.filter(u => u.e <= a + same) };
+}
+// ref: {phonemes, spans, words}; ks: de ord (i ref), der skal bedømmes; heardOf(k): hvad modellen skrev for ordet; stopAt: ordet, læseren standsede efter; pausal: sidste ord i ref er allerede i stop-form
 function verify(lp, F, ref, ks, o = {}) {
-  const ph = ref.phonemes, L = new Lat(lp, F, ph.map(c => IX[c]), o.openStart || 0, !!o.openEnd), out = {}, soft = o.soft || 0;
+  let ph = ref.phonemes, spans = ref.spans, L = new Lat(lp, F, ph.map(c => IX[c]), o.openStart || 0, !!o.openEnd);
+  const out = {}, soft = o.soft || 0;
   // var der en pause efter ordet? Så må endelsen falde væk (waqf), også midt i et vers
   const paused = k => {
     if (k === o.stopAt) return true;
@@ -470,8 +493,16 @@ function verify(lp, F, ref, ks, o = {}) {
     let run = 0; for (let t = Math.floor(L.at[Math.max(0, z - 3)]); t <= Math.min(F - 1, L.at[z]); t++) { let q = true; for (let v = 1; v < NV; v++) if (lp[t * NV + v] > lp[t * NV]) { q = false; break; } run = q ? run + 1 : 0; if (run >= 15) return true; }
     return false;
   };
+  // er der standset efter et ord, sammenlignes der med ordets stop-form, hvis den passer bedst: "misk" og ikke "miskuw" (som i miskuw-wa...)
+  const stops = spans.map((_, k) => paused(k)), P2 = [], S2 = []; let nyt = false;
+  spans.forEach(([a, z], k) => {
+    let w = ph.slice(a, z);
+    if (stops[k] && !(o.pausal && k === spans.length - 1)) { let top = L.tot; for (const f of waqfForms(w, ref.words && ref.words[k], true)) { const v = L.swap(a, z, f.map(c => IX[c])); if (v > top) { top = v; w = f; nyt = true; } } }
+    S2.push([P2.length, P2.length + w.length]); P2.push(...w);
+  });
+  if (nyt) { ph = P2; spans = S2; L = new Lat(lp, F, ph.map(c => IX[c]), o.openStart || 0, !!o.openEnd); }
   for (const k of ks) {
-    const [a, z] = ref.spans[k], stop = paused(k); let best = null, top = {};
+    const [a, z] = spans[k], stop = stops[k]; let best = null, top = {};
     const t = (kind, i, j, Q, got, ok = 0) => {
       const r = L.swap(i, j, Q.map(q => IX[q])) - L.tot - ok; if (!(top[kind] >= r)) top[kind] = r;
       const over = r - NEED[kind] - soft; if (over > 0 && (!best || over > best.over)) best = { over, r, kind, i, want: ph.slice(i, j).join(''), got };
@@ -481,7 +512,9 @@ function verify(lp, F, ref, ks, o = {}) {
       if (HARAKAT.has(c)) {
         let e = j; while (e < ph.length && ph[e] === LONGOF[c]) e++;
         if (stop && e === j && (j === z || (j === z - 1 && ph[j] === 'ن'))) break; // endelsen (vokal eller tanwin) ved et stop
-        for (const q of HARAKAT) if (q !== c) t('vowel', i, e, [q, ...Array(e - j).fill(LONGOF[q])], q);
+        // en lang vokal kan være læst kortere end i referencen; længden tæller ikke i hifz, så begge vokaler prøves i flere længder
+        const len = [...new Set([0, 2, e - j])].filter(x => x < e - j), ok = Math.max(L.tot, ...len.map(x => L.swap(i, e, [c, ...Array(x).fill(LONGOF[c])].map(y => IX[y])))) - L.tot;
+        for (const q of HARAKAT) if (q !== c) for (const x of [...len, e - j]) t('vowel', i, e, [q, ...Array(x).fill(LONGOF[q])], q, ok);
         if (e === j) { t('novowel', i, j, [], ''); if (j < ph.length && !NASAL.has(ph[j])) t('tanwin', j, j, ['ن'], 'ن'); }
         i = e; continue;
       }
@@ -494,13 +527,9 @@ function verify(lp, F, ref, ks, o = {}) {
     }
     let hw = o.heardOf && o.heardOf(k); // et helt andet ord: prøv det, modellen selv hørte
     if (hw && (stop || z >= ph.length)) { hw = hw.slice(); while (hw.length > 2 && (HARAKAT.has(hw[hw.length - 1]) || LONG.has(hw[hw.length - 1])) && hw[hw.length - 1] !== ph[z - 1]) hw.pop(); } // læst videre: endelsen er ikke med i referencen
-    const wq = stop && z < ph.length ? waqfForms(ph.slice(a, z)) : []; // standset midt i verset: ordet uden endelse er lige så rigtigt
-    if (hw && hw.length >= 2 && ![ph.slice(a, z), ...wq].some(w => stripLen(w) === stripLen(hw))) {
-      const ok = Math.max(L.tot, ...wq.map(w => L.swap(a, z, w.map(c => IX[c])))) - L.tot;
-      t('word', a, z, hw, hw.join(''), ok);
-    }
+    if (hw && hw.length >= 2 && ![ph.slice(a, z), ref.phonemes.slice(...ref.spans[k])].some(w => stripLen(w) === stripLen(hw))) t('word', a, z, hw, hw.join(''));
     let end = null; // versets sidste ord: vokalen må falde væk, men udtaler man en vokal, skal det være den rigtige
-    if (o.endVowel && k === ref.spans.length - 1 && !best) {
+    if (o.endVowel && k === spans.length - 1 && !best) {
       const tail = q => Math.max(...[[q], [q, LONGOF[q], LONGOF[q]], [q, 'ن']].map(Q => L.swap(z, z, Q.map(c => IX[c])))), ok = Math.max(L.tot, tail(o.endVowel.exp));
       for (const q of HARAKAT) if (q !== o.endVowel.exp) { const r = tail(q) - ok; if (!(top.endvowel >= r)) top.endvowel = r; if (r > NEED.endvowel + soft && (!end || r > end.r)) end = { r, got: q, exp: o.endVowel.exp }; }
     }
@@ -516,6 +545,6 @@ function verifyNote(b) {
   return { rule: kind, severity: 'jali', expected: kind === 'added' ? '' : b.want, heard: kind === 'dropped' ? '' : b.got, pos: b.i, sure: true, msg: msg(kind, k) };
 }
 
-const api = { Lat, IX, verify, verifyNote, NEED, stripLen, boundaries, PHONEMES, logMel, hear, distance, editops, opcodes, recited, listen, decodeSeg, join, SR };
+const api = { Lat, IX, waqfForms, pauseSeg, verify, verifyNote, NEED, stripLen, boundaries, PHONEMES, logMel, hear, distance, editops, opcodes, recited, listen, decodeSeg, join, SR };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tajwid = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -288,22 +288,23 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
   <h4>Sådan gør du</h4>
   <ol>
     <li>Vælg surah, juz eller vers øverst, eller bladr ved at trække i siden.</li>
-    <li>Tryk på den grønne mikrofonknap og læs det markerede vers. Knappen bliver rød, mens appen lytter.</li>
+    <li>Tryk på den grønne mikrofonknap og læs det markerede vers. Knappen bliver rød, mens appen lytter. Den slukker selv, når du ikke har læst i 60 sekunder.</li>
     <li>Appen følger med, mens du læser, og går selv videre til næste vers. Læser du et vers forfra, følger den med tilbage.</li>
     <li>Er teksten vist, finder appen selv det vers, du læser, i hele Koranen. Er teksten skjult, bliver den i verset, også når du laver en fejl. Glemmer du op til 5 ord, bliver de røde, og appen følger med videre.</li>
   </ol>
   <h4>Farverne</h4>
   <ul class="cl">
-    <li><i style="background:var(--okbg);color:var(--ok)">ord</i> Grøn: læst rigtigt. Ordet bliver ved med at være grønt, når du læser verset igen for at rette en fejl.</li>
-    <li><i style="background:var(--badbg);color:var(--bad)">ord</i> Rød: en fejl. Tryk på ordet for at se, hvad der var galt, og høre det læst rigtigt.</li>
+    <li><i style="background:var(--okbg);color:var(--ok)">ord</i> Grøn: læst rigtigt. Ordet bliver ved med at være grønt, når du læser verset igen for at rette en fejl. Går du videre til næste vers, får det sine almindelige farver igen.</li>
+    <li><i style="background:var(--badbg);color:var(--bad)">ord</i> Rød: en fejl. Den bliver stående, så du kan gå tilbage og trykke på ordet for at se, hvad der var galt, og høre det læst rigtigt.</li>
     <li><i style="background:#c9e2dd">ord</i> Det ord, du er nået til.</li>
   </ul>
+  <p>Vil du prøve siden igen, så sluk mikrofonen og tænd den igen. Så nulstilles farverne, og i Hifz skjules ordene igen. Tryk først på det vers, du vil begynde med.</p>
   <h4>Knapperne nederst</h4>
   <ul class="cl">
     <li><i>⚙</i> Indstillinger: tajwed-farver, tajwed-regler med stoptegn, og lyd ved fejl.</li>
     <li><i>👁</i> Vis eller skjul teksten.</li>
-    <li><i>‹</i> Vis næste ord, hvis du sidder fast.</li>
-    <li><i>«</i> Vis hele verset. Tryk igen for at gå til næste vers.</li>
+    <li><i>‹</i> Vis næste ord, hvis du sidder fast. Er verset slut, vises det første ord i næste vers.</li>
+    <li><i>«</i> Vis hele verset. Er verset slut, vises hele næste vers.</li>
   </ul>
   <p>Tryk på et ord for at høre det. Tryk på et andet vers for at vælge det.</p>
   <h4>Godt at vide</h4>
@@ -316,8 +317,8 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=10"></script>
-<script src="track.js?v=10"></script>
+<script src="core.js?v=11"></script>
+<script src="track.js?v=11"></script>
 <script src="farver.js?v=11"></script>
 <script src="tegn.js?v=13"></script>
 <script src="regler.js?v=11"></script>
@@ -515,7 +516,8 @@ function render() {
     if (open !== w.id) { if (open) put('</span> '); put(`<span class="vs${w.id === cur ? ' ca' : ''}">`); open = w.id; }
     let c = STOPS.test(w.t) ? 'w wq' : 'w';
     const r = byW[w.id] && byW[w.id][w.k];
-    if (!r && w.k < (HINT[w.id] || 0)) c += ' ht'; // vist med pil-knapperne
+    if (!r && w.k < (HINT[w.id] || 0)) c += w.id === cur ? ' ht' : ''; // vist med pil-knapperne
+    else if (r && w.id !== cur && !r.ja && !r.n) c += ''; // læst rigtigt, og man er gået videre: almindelige farver igen (kun fejl bliver stående)
     else if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja' : ' ok') : ' hd'; // fejl vises med rødt (ordet står der)
     else if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
     else if (w.id >= cur) c += ' hd';
@@ -555,7 +557,7 @@ async function go(id, auto) {
   }
   $('from').value = String(id - CUM[su]);
   let j = 0; JUZ.forEach((x, i) => { if (CUM[x[0] - 1] + x[1] <= id) j = i; }); $('juz').value = String(j); // den juz verset ligger i
-  if ((p !== view || !words.length) && !await buildPage(p)) return;
+  if (p !== view || !words.length) { if (!await buildPage(p)) return; if (listening && auto) { freshPage(); syncRes(); } }
   render();
   keepVisible(true);
   getRef(su);
@@ -628,7 +630,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=10'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=11'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
@@ -686,12 +688,17 @@ function restoreRes() {
 function nextWord() { return trk && trk.cur === cur ? trk.next : 0; }
 function syncRes() { saveRes(); for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
 function errorsIn(id) { const R = RES[id]; return R ? R.out.filter(x => !x.ok).length : 0; }
+// En ny oplæsning begynder forfra: siden, man læser på, mister farverne fra sidste gang, og i Hifz skjules ordene igen.
+// Læser man videre på en side med farver fra en tidligere oplæsning, sker det samme dér. Det, der er læst i denne oplæsning, bliver stående
+function freshPage() { for (const id of new Set(words.map(w => w.id))) if (trk.old.has(id)) { trk.forget(id); delete HINT[id]; } }
+function begin() { trk.mode = mode; trk.begin(cur); for (const id of new Set(words.map(w => w.id))) delete HINT[id]; freshPage(); syncRes(); }
 const IDLE = '<span class="dot off"></span>Lytter ikke';
 function report(id, done) {
   const n = errorsIn(id), v = id - CUM[suOf(id)];
   if (n && done) beep();
 }
 async function handle(evs) {
+  if (evs.length) freshPage();
   syncRes();
   let moved = false;
   for (const e of evs) {
@@ -707,7 +714,7 @@ async function pump() {
   try {
     while (want) {
       const f = want === 2; want = 0; lastStep = trk.now();
-      try { await loadModel(); await handle(await trk.step(f, pauseT)); } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); }
+      try { await loadModel(); trk.said = 0; const ev = await trk.step(f, pauseT); if (ev.length || trk.said >= 8) lastAct = Date.now(); await handle(ev); } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); }
     }
   } finally { busy = false; }
 }
@@ -722,6 +729,7 @@ function beep() {
 const WORKLET = `class Tap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}
 process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b.slice());this.n=0}}}return true}}
 registerProcessor('tap',Tap)`;
+const QUIET = 60000; let lastAct = 0; // mikrofonen slukker, når der ikke er hørt oplæsning i 60 sekunder
 let stream = null, node = null, srcN = null, listening = false, lvl = 0, timer = null, rs = null, vad = null, heardAny = 0;
 function onBlock(d) {
   if (wbwOn && Date.now() - wbwT > 4000) wbwOn = false; // et ord varer aldrig så længe
@@ -758,14 +766,16 @@ async function start() {
   } catch (e) { st('Mikrofonen kunne ikke startes: ' + esc(e.message)); return; }
   try {
     if (!trk) newTracker();
-    trk.mode = mode; trk.begin(cur); syncRes(); render();
+    begin(); render();
     rs = new Track.Resampler(AC.sampleRate); vad = new Track.Vad(0.7); lastStep = trk.now();
   } catch (e) { st('Kunne ikke starte: ' + esc(e.message) + '. Genindlæs siden.'); return; }
-  listening = true; rec = true; heardAny = 0;
+  listening = true; rec = true; heardAny = 0; lastAct = Date.now();
   const t0 = Date.now();
   $('mic').classList.add('rec'); $('mic').setAttribute('aria-label', 'Stop optagelse');
   const tick = () => {
     if (!listening) return;
+    if (modelNote || wbwOn) lastAct = Date.now(); // modellen hentes, eller et ord læses op
+    if (Date.now() - lastAct > QUIET) { stop(); return; }
     const bar = `<span class="lvl"><i style="width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%"></i></span>`;
     const what = modelNote || (vad.on ? 'Hører dig' : 'Lytter');
     const warn = Date.now() - t0 > 4000 && !heardAny && lvl < 0.0005 ? ' · ingen lyd fra mikrofonen' : '';
@@ -792,7 +802,7 @@ $('file').onchange = async () => {
     if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
     const a = await toMono16k(await AC.decodeAudioData(await f.arrayBuffer()));
     if (!trk) newTracker();
-    trk.mode = mode; trk.begin(cur); syncRes(); st('Tjekker…'); await loadModel(); await loadIndex();
+    begin(); st('Tjekker…'); await loadModel(); await loadIndex();
     const v = new Track.Vad(0.7), CH = 1600; let last = trk.now();
     const evs = [];
     for (let o = 0; o < a.length + 16000; o += CH) {
@@ -818,16 +828,22 @@ $('sndB').onclick = () => { snd = !snd; $('sndB').setAttribute('aria-pressed', s
 $('juz').onchange = () => { const v = $('juz').value; if (v === '') return; const j = JUZ[+v]; go(CUM[j[0] - 1] + j[1]); };
 $('sura').onchange = () => go(CUM[+$('sura').value] + 1);
 $('from').onchange = () => go(CUM[+$('sura').value] + +$('from').value);
-const HINT = {}; // vers -> antal ord vist med pilene
+const HINT = {}, ALL = 999; // vers -> antal ord vist med pilene
 const nWords = id => words.filter(w => w.id === id).length;
 const verseDone = () => { const n = nWords(cur); return !hide || (HINT[cur] || 0) >= n || hifzPrefix() >= n; };
-// ‹ : vis næste ord (markeringen går et ord frem); « : vis hele verset, og er det allerede vist, gå til næste vers
+// ‹ : vis næste ord (markeringen går et ord frem); « : vis hele verset. Er verset læst eller vist færdigt, går begge til næste vers
+// og viser det første ord eller hele verset med det samme
+function toNext(k) {
+  const id = cur + 1; if (id > CUM[114]) return;
+  if (hide) HINT[id] = Math.max(HINT[id] || 0, k);
+  go(id); if (hide && trk && trk.cur === id && k === 1) trk.next = Math.max(trk.next, 1);
+}
 $('hintW').onclick = () => {
   const n = nWords(cur), k = Math.max(nextWord(), HINT[cur] || 0);
-  if (k >= n) { if (cur < CUM[114]) go(cur + 1); return; }
+  if (k >= n) { toNext(1); return; }
   HINT[cur] = k + 1; if (trk && trk.cur === cur) trk.next = Math.max(trk.next, k + 1); render();
 };
-$('hintV').onclick = () => { if (verseDone()) { if (cur < CUM[114]) go(cur + 1); return; } HINT[cur] = nWords(cur); render(); };
+$('hintV').onclick = () => { if (verseDone()) { toNext(ALL); return; } HINT[cur] = nWords(cur); render(); };
 $('eyeB').onclick = () => setHide(!hide);
 // gem det appen hørte (16 kHz), højst 5 minutter
 const RECB = []; let recN = 0;

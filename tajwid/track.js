@@ -178,15 +178,16 @@ class Tracker {
   }
   now() { return this.N / SR; }
   setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; this.lost = 0; this.free = true; this.land = null; }
-  // ny oplæsning (der er trykket på mikrofonen)
-  begin(id) { this.old = new Set(Object.keys(this.V).map(Number)); this.setVerse(id); this.enter(id); }
-  // Læseren går ind i verset. Er det ved at blive øvet (læst før i denne oplæsning, eller for lidt siden uden at være helt grønt),
-  // beholder de grønne ord deres farve og bedømmes ikke igen; kun resten skal læses rigtigt. Ellers bedømmes hele verset forfra,
-  // for ellers kunne et ord, der engang var rigtigt, aldrig blive rødt igen.
+  // ny oplæsning (der er trykket på mikrofonen): alt bedømmes forfra. old: vers med farver fra en tidligere oplæsning
+  begin(id) {
+    const was = id === this.cur ? this.next : 0; // blev der slukket midt i verset, fortsætter læseren måske derfra
+    this.old = new Set(Object.keys(this.V).map(Number)); this.setVerse(id); this.enter(id); if (was) this.land = was;
+  }
+  forget(id) { if (this.old.delete(id)) this.clear(id); }
+  // Læseren går ind i verset. Er det læst før i denne oplæsning, beholder de grønne ord deres farve og bedømmes ikke igen;
+  // kun resten skal læses rigtigt. Er det fra en tidligere oplæsning, begyndes der forfra.
   enter(id) {
-    const V = this.V[id], old = this.old.delete(id); if (!V) return;
-    const w = Object.values(V.w), done = w.every(x => x.ok) && !(V.n > w.length);
-    if (old && (done || !(Date.now() - V.d < PRACTICE))) { this.clear(id); return; }
+    this.forget(id); const V = this.V[id]; if (!V) return;
     this.keep(V); V.ev = {};
   }
   // de grønne ord låses. Ord, der er bedømt ud fra lyd efter tb (da man allerede var gået tilbage), hører ikke til og glemmes
@@ -208,7 +209,7 @@ class Tracker {
     if (!this.cache[id]) { const aya = await this.o.refOf(id), n = aya.w.length; this.cache[id] = { aya, f: C.decodeSeg(aya.g['0,' + n], aya.w, 0, n) }; }
     return this.cache[id];
   }
-  posAt(t) { let k = 0; for (const [tt, w] of this.wt) if (tt <= t + 1e-6) k = w; return k; }
+  posAt(t) { let k = this.passStart || 0; for (const [tt, w] of this.wt) if (tt <= t + 1e-6) k = w; return k; }
   // Ét tjek. final = der er lige holdt pause (eller man trykkede stop). Giver hændelser: {type:'advance'|'back', from, to}
   // at: hvornår pausen var. Regner telefonen stadig på det forrige, kan læseren være gået videre; den lyd må ikke med,
   // for så ville et halvt ord til sidst blive bedømt, som om man var standset der
@@ -224,7 +225,7 @@ class Tracker {
     const g = Math.min(0.5 / peak, 60); if (g !== 1) for (let k = 0; k < audio.length; k++) audio[k] *= g;
     t0 = now - audio.length / SR;
     const h = await this.o.hear(audio);
-    const H = [...h.heard], times = h.times.map(t => t + t0);
+    const H = [...h.heard], times = h.times.map(t => t + t0); this.said = H.length; // hvor mange lyde der blev hørt i vinduet
     this.fr = h.lp ? { lp: h.lp, F: h.F, step: h.step, t0: t0 - h.lead } : null; // modellens sandsynligheder for hver ramme (til efterprøvning af ordene)
     const ev = [];
     let i0 = 0;
@@ -374,7 +375,7 @@ class Tracker {
       return { ev: { type: 'advance', from: id, to: id + 1 }, rest: hN };
     }
     const p1 = Math.min(loc(L.p1), cs.len), e = Math.max(s, wordAt(Math.max(0, p1 - 1)));
-    const wl = sp[e][1] - sp[e][0], reached = p1 - sp[e][0] >= Math.min(wl - 2, Math.ceil(wl * 0.6)); // ordet er (næsten) sagt helt
+    const wl = Math.min(sp[e][1] - sp[e][0], ...(final && e < nW - 1 ? C.waqfForms(cs.f.phonemes.slice(...sp[e]), aya.w[e]).map(x => x.length) : [])), reached = p1 - sp[e][0] >= Math.min(wl - 2, Math.ceil(wl * 0.6)); // ordet er (næsten) sagt helt
     this.wt = this.wt.filter(([t]) => t < times[0]).concat(wordTimes());
     this.pos = e;
     const ends = final && e === nW - 1 && p1 - sp[e][0] >= Math.min(wl - 1, Math.max(3, Math.ceil(wl * 0.3))); // pause ved versets sidste ord
@@ -410,6 +411,11 @@ class Tracker {
     if (pausal) { // pausal form af sidste ord ved et waqf-tegn eller versets slutning
       const bs = aya.b.filter(x => x <= s), b0 = bs.length ? bs[bs.length - 1] : 0, key = b0 + ',' + (eR + 1);
       if (aya.g[key]) { base = C.decodeSeg(aya.g[key], aya.w, b0, eR + 1); a = b0; }
+      else if (eR < nW - 1) { // standset et sted uden stoptegn: brug den stop-form, der ligner det hørte mest
+        const [z0, z1] = f.spans[eR], pre = f.phonemes.slice(f.spans[s][0], z0), word = f.phonemes.slice(z0, z1); let top = C.distance([...pre, ...word], H), form = null;
+        for (const x of C.waqfForms(word, aya.w[eR], this.mode === 'hifz')) { const d = C.distance([...pre, ...x], H); if (d < top) { top = d; form = x; } }
+        if (form) base = C.pauseSeg(f, eR, form);
+      }
     }
     const ls = s - a, le = eR - a, last = base.spans.length - 1;
     const c0 = base.spans[ls][0], c1 = le === last ? base.phonemes.length : base.spans[le][1];
@@ -420,7 +426,7 @@ class Tracker {
     if (times.length === H.length) times = times.concat([times[times.length - 1] + 0.1]);
     let out = C.listen(ref, H.join(''), probs, times, { tempo: this.o.tempo || [], minProb: this.o.minP ?? 0.3, minProbJali: this.o.minJ ?? (this.mode === 'hifz' ? HIFZ_MINJ : 0.7), tightJali: this.mode === 'hifz' && this.o.tight !== false });
     const V = this.verse(id);
-    const chk = this.mode === 'hifz' && this.fr && span && this.o.verify !== false ? this.verifyWords(ref, H, span, aya, V, s, sJ, eJ, eR, final) : null;
+    const chk = this.mode === 'hifz' && this.fr && span && this.o.verify !== false ? this.verifyWords(ref, H, span, aya, V, s, sJ, eJ, eR, final, le === last) : null;
     for (const x of out) {
       const k = x.index; if (k < sJ || k > eJ) continue;
       if (V.passed.has(k)) continue;
@@ -444,12 +450,12 @@ class Tracker {
     V.heard = H.join(''); V.ref = ref; V.d = Date.now(); V.n = nW;
   }
   // efterprøv ordene sJ..eJ mod lyden (se verify i core.js). span: [fra, til] i sekunder
-  verifyWords(ref, H, span, aya, V, s, sJ, eJ, eR, final) {
+  verifyWords(ref, H, span, aya, V, s, sJ, eJ, eR, final, pausal) {
     const { lp, F, step, t0 } = this.fr, f0 = Math.max(0, Math.round((span[0] - t0) / step)), f1 = Math.min(F, span[1] === Infinity ? F : Math.round((span[1] - t0) / step));
     const ks = []; for (let k = sJ; k <= eJ; k++) if (!V.passed.has(k)) ks.push(k - s);
     if (!ks.length || f1 - f0 < 10) return {};
     const b = C.boundaries(ref.phonemes, H), NV = C.PHONEMES.length + 1;
-    const r = C.verify(lp.subarray(f0 * NV, f1 * NV), f1 - f0, ref, ks, { soft: this.o.soft || 0, openStart: sJ > s ? ref.spans[0][1] - 1 : 0, openEnd: !(final && eJ === eR), stopAt: final && eJ === eR ? eJ - s : -1, endVowel: final && eJ === aya.w.length - 1 ? endVowel(aya.w[eJ]) : null,
+    const r = C.verify(lp.subarray(f0 * NV, f1 * NV), f1 - f0, ref, ks, { soft: this.o.soft || 0, pausal, openStart: sJ > s ? ref.spans[0][1] - 1 : 0, openEnd: !(final && eJ === eR), stopAt: final && eJ === eR ? eJ - s : -1, endVowel: final && eJ === aya.w.length - 1 ? endVowel(aya.w[eJ]) : null,
       heardOf: k => H.slice(b[ref.spans[k][0]], b[ref.spans[k][1]]) });
     for (const k in r) r[k].near = Object.keys(C.NEED).some(n => r[k].top[n] > C.NEED[n] + (this.o.soft || 0) - 1);
     return r;
@@ -482,7 +488,6 @@ function stopVowel(word, H, probs) {
   return null;
 }
 const AHEAD = 5; // så mange glemte ord må der springes over i et vers
-const PRACTICE = 30 * 60 * 1000; // så længe huskes de grønne ord i et vers, der ikke er helt grønt, når man starter en ny optagelse
 const EV_MAX = 6; // så ét vindue ikke kan afgøre det alene
 const HIFZ_MINJ = 0.7; // hifz: en tydelig ordfejl tæller, også når modellen ikke er helt sikker på nabo-lydene
 const MARK = new Set(['ڇ', 'ـ', 'ۜ', 'ؙ', '۪', 'ٲ']);
