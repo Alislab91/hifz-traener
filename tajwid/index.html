@@ -63,7 +63,7 @@ button[hidden]{display:none}
 /* Tajwed-farver, målt på det trykte Tajwed-mushaf (side 24 og 39). Klasserne svarer til bogstaverne i farver.js */
 .f-s{color:#a7a8a4}.f-g{color:#04943d}.f-t{color:#046994}.f-q{color:#069ce4}.f-l{color:#aa055f}.f-w{color:#e5057d}.f-o{color:#ee7c04}.f-m{color:#c79205}
 #text{--ink:#000;color:#000}
-.tg{height:.5em;overflow:visible;vertical-align:baseline}.tg path{fill:currentColor;stroke:currentColor;stroke-width:36;stroke-linejoin:round}
+.tg{width:calc(var(--w) * var(--sx,1) * 1em);height:.5em;overflow:visible;vertical-align:baseline}.tg path{fill:currentColor;stroke:currentColor;stroke-width:36;stroke-linejoin:round}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px;color:var(--mute)}.legend span b{font-size:16px}
 .w.cur{box-shadow:inset 0 -3px 0 var(--acc)}
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
@@ -152,6 +152,7 @@ dialog#menu .bar{margin:0}dialog#menu select{max-width:100%}
 .page{padding:4px 6px;border-radius:10px;box-shadow:none}
 #text.mus{display:flex;flex-direction:column;justify-content:space-between;line-height:1;min-height:0;font-size:var(--fs,22px)}
 #text.mus .ln{display:block;white-space:nowrap;word-spacing:-.15em;text-align:justify;text-align-last:justify;height:var(--lh);line-height:var(--lh);overflow:visible}
+#text.mus .ln.ti{word-spacing:-.18em}#text.mus .ln.ti .ay{margin:0 1px}
 #text.mus .ln.c{text-align:center;text-align-last:center}
 #text.mus .ln.sh{word-spacing:0;text-align:center;text-align-last:center;border:1.5px solid var(--acc);border-radius:8px;color:var(--acc);font-size:.8em;height:calc(var(--lh) * .86);line-height:calc(var(--lh) * .86);margin:calc(var(--lh) * .07) 4px}
 #text.mus .ln.bs{text-align:center;text-align-last:center}
@@ -317,7 +318,7 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
 <script src="core.js?v=10"></script>
 <script src="track.js?v=10"></script>
 <script src="farver.js?v=11"></script>
-<script src="tegn.js?v=11"></script>
+<script src="tegn.js?v=12"></script>
 <script src="regler.js?v=11"></script>
 <script>
 {
@@ -408,21 +409,32 @@ function keepVisible(first) {
   if (r.bottom + lh * 1.2 > dockTop) document.body.scrollBy({ top: r.bottom + lh * 1.5 - dockTop, behavior: 'smooth' });
   else if (r.top < (first ? 60 : 10)) document.body.scrollBy({ top: r.top - 80, behavior: 'smooth' });
 }
-// skriftstørrelse: alle 15 linjer skal være på skærmen, og den længste linje skal være lige så bred som siden
+// Skriften er lige stor på alle sider, som i en trykt mushaf: en linje er 18,2 gange så bred som skriftstørrelsen.
+// De fleste linjer fylder mindre og får luft mellem ordene. De længste får mindre luft, og er det ikke nok, trykkes bogstaverne en smule sammen.
+const EMS = 18.2; let TIGHT = []; // pr. linje: 0, eller hvor meget bogstaverne er trykket sammen (1 = slet ikke)
+function squeeze(ln, x) { ln.classList.toggle('ti', !!x); if (x && x < 1) ln.style.setProperty('--sx', x); else ln.style.removeProperty('--sx'); }
 function fit() {
   const T = $('text'), n = T.children.length || 15;
   const dock = $('mic').closest('.dock').getBoundingClientRect().top, top = T.getBoundingClientRect().top + document.body.scrollTop;
   const pagerH = $('pgInfo').parentElement.offsetHeight + 14;
   const H = Math.max(240, Math.min(window.innerHeight, dock) - (top - document.body.scrollTop) - pagerH);
-  const lh = Math.floor(H / n);
-  T.style.setProperty('--lh', lh + 'px'); T.style.height = (lh * n) + 'px';
-  // mål den naturlige bredde ved en prøvestørrelse, og én gang til ved den fundne (afstandene om versnumrene er faste)
-  const rg = document.createRange(), W = T.clientWidth - 4;
-  const wide = fs => { T.style.setProperty('--fs', fs + 'px'); let w = 1; for (const ln of T.querySelectorAll('.ln:not(.sh):not(.bs)')) { rg.selectNodeContents(ln); w = Math.max(w, rg.getBoundingClientRect().width); } return w; };
-  T.classList.add('meas');
-  let fs = Math.min(20 * W / wide(20), lh / 1.45); fs = Math.floor(10 * Math.min(fs, fs * W / wide(fs))) / 10;
-  T.classList.remove('meas');
+  const l15 = Math.floor(H / 15), lh = n < 15 ? Math.min(Math.floor(H / n), Math.floor(l15 * 1.4)) : l15, W = T.clientWidth - 4; // side 1 og 2 har få linjer: de står samlet midt på siden
+  T.style.setProperty('--lh', lh + 'px'); T.style.height = (n < 15 ? H : lh * n) + 'px'; T.style.justifyContent = n < 15 ? 'center' : '';
+  let fs = Math.floor(10 * Math.min(W / EMS, l15 / 1.45)) / 10;
   T.style.setProperty('--fs', fs + 'px');
+  const L = [...T.children], rg = document.createRange(), wide = ln => { rg.selectNodeContents(ln); return rg.getBoundingClientRect().width; };
+  L.forEach(ln => squeeze(ln, 0)); T.classList.add('meas');
+  TIGHT = L.map(ln => ln.matches('.sh,.bs') || wide(ln) <= W ? 0 : 1);
+  L.forEach((ln, j) => { if (TIGHT[j]) squeeze(ln, 1); });
+  if (Tegn.ready) TIGHT = L.map((ln, j) => {
+    if (!TIGHT[j]) return 0;
+    const over = wide(ln) - W; if (over <= 0) return 1;
+    let g = 0; for (const x of ln.querySelectorAll('.tg')) g += x.getBoundingClientRect().width;
+    return Math.floor(1000 * (1 - over / g)) / 1000;
+  });
+  else { const m = Math.max(W, ...L.map((ln, j) => TIGHT[j] ? wide(ln) : 0)); fs = Math.floor(10 * fs * W / m) / 10; T.style.setProperty('--fs', fs + 'px'); } // skriften er ikke hentet endnu: gør siden mindre i stedet
+  L.forEach((ln, j) => squeeze(ln, TIGHT[j]));
+  T.classList.remove('meas');
 }
 window.addEventListener('resize', () => { if ($('text').classList.contains('mus')) fit(); });
 let DRAWN = null; // linjerne, som de står på skærmen nu
@@ -464,7 +476,7 @@ function render() {
   T.classList.toggle('mus', !!lines);
   // mens man læser, skifter kun få linjer: tegn kun dem om, og mål kun siden igen, når ordene eller skriften er nye
   const key = lines ? [view, Tegn.ready, document.fonts ? document.fonts.status : ''].join() : '';
-  if (lines && DRAWN && DRAWN.key === key && T.children.length === L.length) L.forEach((x, j) => { if (x !== DRAWN.L[j]) T.children[j].outerHTML = x; });
+  if (lines && DRAWN && DRAWN.key === key && T.children.length === L.length) L.forEach((x, j) => { if (x !== DRAWN.L[j]) { T.children[j].outerHTML = x; squeeze(T.children[j], TIGHT[j]); } });
   else { T.innerHTML = lines ? L.join('') : html; if (lines) fit(); }
   DRAWN = lines ? { key, L } : null;
   if (listening) requestAnimationFrame(() => keepVisible(false));

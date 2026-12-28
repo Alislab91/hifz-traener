@@ -96,6 +96,7 @@
     shapes.set(text, s); return s;
   }
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // --w er ordets bredde i em; siden kan trykke en lang linje lidt sammen med --sx (se fit() i index.html).
   // farver: ét bogstav pr. tegn i ordet ('.' = sort). Klasserne hedder f-<bogstav>.
   function svg(text, cols) {
     if (!font) return null;
@@ -107,7 +108,7 @@
       by[k] = (by[k] || '') + `M${o.x + c.x} ${o.y + c.y}${c.d}`;
     }
     if (s.bar) by['.'] += `M${s.bar[0]}-2148h${s.bar[1]}v99h${-s.bar[1]}z`;
-    r = `<svg class="tg" role="img" aria-label="${esc(text)}" viewBox="0 -1024 ${s.w} 1024" style="width:${+(s.w / EM).toFixed(4)}em">`
+    r = `<svg class="tg" role="img" aria-label="${esc(text)}" viewBox="0 -1024 ${s.w} 1024" preserveAspectRatio="none" style="--w:${+(s.w / EM).toFixed(4)}">`
       + Object.keys(by).filter(k => by[k]).map(k => `<path${k === '.' ? '' : ` class="f-${k}"`} d="${by[k]}"/>`).join('') + '</svg>';
     if (svgs.size > 4000) svgs.clear();
     svgs.set(key, r); return r;
