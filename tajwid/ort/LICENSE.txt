@@ -1,1 +1,2 @@
 onnxruntime-web 1.31.1 (MIT License, Copyright (c) Microsoft Corporation). https://github.com/microsoft/onnxruntime
+Changed here: ort-wasm-simd-threaded.mjs, WebAssembly.Memory maximum 65536 -> 4096 pages (256 MB), because iPhones run out of address space.

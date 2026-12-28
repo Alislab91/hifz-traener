@@ -61,6 +61,10 @@ const Gem = (() => {
     return fresh;
   }
 
+  // fejl i selve appen (fx når modellen ikke vil starte) sendes med næste stump
+  const errs = [];
+  function err(t) { if (errs.length < 30) errs.push(new Date().toISOString().slice(11, 19) + ' ' + String(t).slice(0, 300)); }
+
   // ---------- en oplæsning ----------
   const on = () => !!key && !ls.get(OFF);
   // now: læserens ur (sekunder), info: { tilstand, vers, streng … }, words(since): ordene bedømt siden da
@@ -75,6 +79,7 @@ const Gem = (() => {
     const a = new Int16Array(s.n); let k = 0; for (const p of s.b) { a.set(p, k); k += p.length; }
     const at = Date.now(), meta = { v: 1, telefon: ls.get(PH), id: s.id, nr: s.nr++, fra: +s.t0.toFixed(2), kl: new Date().toISOString(), ...s.o.info(), ord: s.o.words(s.at) };
     if (last) meta.slut = true;
+    if (errs.length) { meta.fejl = errs.splice(0); meta.enhed = navigator.userAgent; }
     s.at = at - 1000; s.b = []; s.n = 0;
     return put(meta, a.buffer).catch(e => { fail = e.message || String(e); console.warn('gem:', fail); });
   }
@@ -85,5 +90,5 @@ const Gem = (() => {
   addEventListener('online', () => { retry = 0; send(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); else { retry = 0; send(); } });
   addEventListener('pagehide', () => flush());
-  return { init, start, push, pause, stop, on, active: () => !!key, set: v => ls.set(OFF, v ? null : '1'), state: () => ({ on: on(), wait, sent: sent(), fail }) };
+  return { init, err, start, push, pause, stop, on, active: () => !!key, set: v => ls.set(OFF, v ? null : '1'), state: () => ({ on: on(), wait, sent: sent(), fail }) };
 })();

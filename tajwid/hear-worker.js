@@ -9,8 +9,8 @@ onmessage = async e => {
   const m = e.data;
   try {
     if (m.type === 'init') {
-      ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = m.wasmPaths;
-      sess = await ort.InferenceSession.create(m.buf, { executionProviders: ['wasm'] });
+      Object.assign(ort.env.wasm, { numThreads: 1, wasmPaths: m.paths, wasmBinary: m.wasm });
+      sess = await ort.InferenceSession.create(new Uint8Array(m.buf), { executionProviders: ['wasm'] });
       postMessage({ id: m.id });
     } else if (m.type === 'hear') {
       postMessage({ id: m.id, h: await Tajwid.hear(m.audio, run) });

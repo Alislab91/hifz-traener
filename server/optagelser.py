@@ -24,7 +24,11 @@ MAX_DAY = 3_000_000_000       # værn mod misbrug: højst 3 GB om dagen (ca. 26 
 ID = re.compile(r'[a-z0-9]{6,24}')
 
 
-def make(root, code_hash, commit=lambda: None, origins=ORIGINS):
+async def nothing():
+    pass
+
+
+def make(root, code_hash, commit=nothing, origins=ORIGINS):
     from fastapi import FastAPI, Request
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import JSONResponse
@@ -64,7 +68,7 @@ def make(root, code_hash, commit=lambda: None, origins=ORIGINS):
                 w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
         with open(base + '.json', 'w', encoding='utf8') as f:
             json.dump({**meta, 'modtaget': round(time.time(), 1), 'sek': round(len(pcm) / 32000, 2)}, f, ensure_ascii=False)
-        commit()
+        await commit()
         return {'ok': True}
 
     return api
@@ -75,4 +79,4 @@ def make(root, code_hash, commit=lambda: None, origins=ORIGINS):
 @modal.concurrent(max_inputs=8)
 @modal.asgi_app(label='hifz-gem')
 def web():
-    return make('/d', os.environ['KODE_SHA256'], vol.commit)
+    return make('/d', os.environ['KODE_SHA256'], vol.commit.aio)

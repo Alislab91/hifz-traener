@@ -309,7 +309,7 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
   </ul>
   <p>Tryk på et ord for at høre det. Tryk på et andet vers for at vælge det.</p>
   <h4>Godt at vide</h4>
-  <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server.</p>
+  <p>Første gang hentes modellen (38 MB), og den gemmes på telefonen. Derefter kører alt på telefonen, gratis og uden server.</p>
   <p id="gemI">Din lyd bliver på telefonen og sendes ingen steder hen.</p>
   <p class="sm"><a href="../klassisk.html">Gammel hifz-version</a> · <button id="fileB" type="button" class="linkb">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden></p>
   <div class="legend" id="legend" hidden></div>
@@ -321,7 +321,8 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
 <script src="ort/ort.wasm.min.js"></script>
 <script src="core.js?v=11"></script>
 <script src="track.js?v=12"></script>
-<script src="gem.js?v=1"></script>
+<script src="gem.js?v=2"></script>
+<script src="model.js?v=1"></script>
 <script src="farver.js?v=11"></script>
 <script src="tegn.js?v=13"></script>
 <script src="regler.js?v=11"></script>
@@ -610,54 +611,22 @@ function showNotes() {
 $('notes').onclick = e => { const li = e.target.closest('li[data-k]'); if (!li) return; sel = +li.dataset.k; render(); };
 
 // ---------- model ----------
+// Model (model.js) henter og starter den. Går det galt, står det nederst, og der prøves igen
+let modelErr = '', failAt = 0, failE = null;
 function loadModel() {
   const f = modelFile();
   if (modelP && modelF === f) return modelP;
-  if (modelP) { try { sess && sess.worker && sess.worker.terminate(); } catch (e) {} modelP = null; sess = null; } // anden model til denne tilstand
-  modelF = f;
-  modelP = (async () => {
-    modelNote = 'Henter model (23 MB)…'; st(modelNote); prog(0);
-    const res = await fetch(f);
-    const total = +res.headers.get('content-length') || 23173931;
-    const rd = res.body.getReader(); const parts = []; let got = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; prog(Math.min(1, got / total)); }
-    const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
-    const wasmPaths = new URL('ort/', location.href).href;
-    modelNote = 'Starter modellen…'; st(modelNote);
-    const mainThread = async () => {
-      ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = wasmPaths;
-      const s = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
-      const run = async (mel, T) => { const o = await s.run({ mel: new ort.Tensor('float32', mel, [1, 80, T]), riwaya: new ort.Tensor('int64', BigInt64Array.from([0n]), [1]) }); return { lp: o.logprobs.data, F: o.logprobs.dims[1] }; };
-      hearFn = a => Tajwid.hear(a, run);
-      return s;
-    };
-    let w = null;
-    try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=11'); let n = 0; const waits = {};
-      const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
-      w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
-      w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
-      const call = (msg, tr, ms) => new Promise((ok, bad) => { const id = ++n; const to = setTimeout(() => { delete waits[id]; bad(new Error('timeout')); }, ms);
-        waits[id] = d => { clearTimeout(to); d.err ? bad(new Error(d.err)) : ok(d); }; w.postMessage(Object.assign({ id }, msg), tr || []); });
-      await call({ type: 'init', buf: buf.slice(0), wasmPaths }, [], 20000);
-      let fallback = null;
-      hearFn = async a => {
-        if (fallback) return fallback(a);
-        const c = a.slice();
-        try { return (await call({ type: 'hear', audio: c }, [c.buffer], 15000)).h; }
-        catch (e) { console.warn('worker hear', e); try { w.terminate(); } catch (x) {} await mainThread(); fallback = hearFn; return hearFn(a); }
-      };
-      sess = { worker: w };
-    } catch (e) {
-      console.warn('worker', e); try { w && w.terminate(); } catch (x) {}
-      sess = await mainThread();
-    }
-    modelNote = ''; prog(null); if (!rec) st(IDLE);
-    return sess;
-  })();
-  modelP.catch(e => { modelP = null; modelF = ''; modelNote = ''; prog(null); st('Kunne ikke hente modellen: ' + esc(e.message)); });
-  return modelP;
+  if (failE && Date.now() - failAt < 6000) return Promise.reject(failE);
+  modelF = f; hearFn = Model.hear;
+  const p = modelP = Model.load(f, t => { modelNote = t; st(t); }, prog).then(() => { modelNote = modelErr = ''; failE = null; prog(null); if (!rec) st(IDLE); });
+  p.catch(e => {
+    if (modelP !== p) return; // der er skiftet model imens
+    modelP = null; modelF = ''; modelNote = ''; prog(null); failE = e; failAt = Date.now();
+    modelErr = /^nettet/.test(e.message) ? 'Nettet er væk. Prøver igen' : 'Luk appens faner, og åbn igen'; st(modelErr);
+  });
+  return p;
 }
+Model.onLog(t => { console.warn('model:', t); Gem.err(t); });
 
 // ---------- lyd ----------
 async function toMono16k(buf) {
@@ -722,7 +691,7 @@ async function pump() {
   try {
     while (want) {
       const f = want === 2; want = 0; lastStep = trk.now();
-      try { await loadModel(); trk.said = 0; const ev = await trk.step(f, pauseT); if (ev.length || trk.said >= 8) lastAct = Date.now(); await handle(ev); } catch (e) { console.error(e); st('Noget gik galt: ' + esc(e.message)); }
+      try { await loadModel(); trk.said = 0; const ev = await trk.step(f, pauseT); if (ev.length || trk.said >= 8) lastAct = Date.now(); await handle(ev); } catch (e) { console.error(e); if (!modelErr && e.message !== 'skiftet') { Gem.err('trin: ' + e.message); st('Noget gik galt: ' + esc(e.message)); } }
     }
   } finally { busy = false; }
 }
@@ -734,7 +703,7 @@ function beep() {
 }
 
 // ---------- gemte læsninger (gem.js): kun på telefoner, der er åbnet med det private link ----------
-const gemInfo = () => ({ app: 12, tilstand: mode, vers: cur, skjult: hide, streng: strict, gammel: oldM });
+const gemInfo = () => ({ app: 13, tilstand: mode, vers: cur, skjult: hide, streng: strict, gammel: oldM });
 // ordene, der er bedømt siden da: vers -> ord -> [rigtigt, tid i læserens ur, [regel, hvad appen skrev]…]
 function gemWords(since) {
   const o = {};
@@ -769,7 +738,7 @@ function onBlock(d) {
   else if (vad.on && trk.now() - lastStep >= 0.6) schedule(false);
 }
 async function start() {
-  loadModel(); loadIndex();
+  loadModel().catch(() => {}); loadIndex();
   try {
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); // rå lyd: telefonens støjfilter forvrænger udtalen
@@ -803,9 +772,9 @@ async function start() {
     if (modelNote || wbwOn) lastAct = Date.now(); // modellen hentes, eller et ord læses op
     if (Date.now() - lastAct > QUIET) { stop(); return; }
     const bar = `<span class="lvl"><i style="width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%"></i></span>`;
-    const what = modelNote || (vad.on ? 'Hører dig' : 'Lytter');
+    const what = modelNote || modelErr || (vad.on ? 'Hører dig' : 'Lytter');
     const warn = Date.now() - t0 > 4000 && !heardAny && lvl < 0.0005 ? ' · ingen lyd fra mikrofonen' : '';
-    st(`<span class="dot"></span>${what}${!modelNote && Gem.on() ? ' · gemmer' : ''}${warn}${bar}`);
+    st(`<span class="dot"></span>${what}${!modelNote && !modelErr && Gem.on() ? ' · gemmer' : ''}${warn}${bar}`);
   };
   tick(); timer = setInterval(tick, 300);
 }
