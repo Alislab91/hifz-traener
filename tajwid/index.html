@@ -248,6 +248,7 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
   <div class="row"><div class="tx"><b>Ny Hifz-model</b><span>Trænet på optagelser fra almindelige læsere, så den giver langt færre falske fejl på almindelige stemmer. Slå fra for at bruge den gamle model. Tajwed bruger altid den oprindelige model.</span></div><button id="newMB" class="sw" role="switch" aria-pressed="true" aria-label="Ny Hifz-model"><i></i></button></div>
   <div class="row"><div class="tx"><b>Streng kontrol (Hifz)</b><span>Markerer alle fejl, appen hører, også når den ikke er helt sikker. Fanger flere rigtige fejl, men giver af og til et rødt ord, selvom du læste rigtigt. Slå fra for færre falske fejl.</span></div><button id="strictB" class="sw" role="switch" aria-pressed="true" aria-label="Streng kontrol"><i></i></button></div>
   <div class="row"><div class="tx"><b>Lyd ved fejl</b><span>Et kort bip, når et ord bliver læst forkert, så du opdager det uden at kigge.</span></div><button id="sndB" class="sw" role="switch" aria-pressed="false" aria-label="Lyd ved fejl"><i></i></button></div>
+  <div class="row" id="gemR" hidden><div class="tx"><b>Gem læsninger</b><span>Alt, der læses på denne telefon, bliver gemt privat, så appen kan blive bedre til at høre fejl. <span id="gemS"></span></span></div><button id="gemB" class="sw" role="switch" aria-pressed="true" aria-label="Gem læsninger"><i></i></button></div>
   <button id="saveB" class="row lnk"><div class="tx"><b>Del min seneste optagelse</b><span>Gemmer det, appen hørte de sidste minutter, som en lydfil, så du kan sende den til Claude, hvis appen giver forkerte fejl.</span></div><em>›</em></button>
   <button id="infoB" class="row lnk" aria-haspopup="dialog"><div class="tx"><b>Sådan bruger du appen</b><span>Hifz og Tajwed, knapperne og hvad farverne betyder.</span></div><em>›</em></button>
 </div>
@@ -295,10 +296,10 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
   <h4>Farverne</h4>
   <ul class="cl">
     <li><i style="background:var(--okbg);color:var(--ok)">ord</i> Grøn: læst rigtigt. Ordet bliver ved med at være grønt, når du læser verset igen for at rette en fejl. De sidste 5 vers, du har læst, forbliver grønne. Vers før dem får deres almindelige farver igen.</li>
-    <li><i style="background:var(--badbg);color:var(--bad)">ord</i> Rød: en fejl. Den bliver stående, så du kan gå tilbage og trykke på ordet for at se, hvad der var galt, og høre det læst rigtigt.</li>
+    <li><i style="background:var(--badbg);color:var(--bad)">ord</i> Rød: en fejl. Den bliver stående, til du tænder mikrofonen igen, så du kan gå tilbage og trykke på ordet for at se, hvad der var galt, og høre det læst rigtigt.</li>
     <li><i style="background:#c9e2dd">ord</i> Det ord, du er nået til.</li>
   </ul>
-  <p>Vil du prøve siden igen, så sluk mikrofonen og tænd den igen. Så nulstilles farverne, og i Hifz skjules ordene igen. Tryk først på det vers, du vil begynde med.</p>
+  <p>Når mikrofonen slukker, nulstilles alle sider: de grønne ord bliver normale igen, og er teksten skjult, bliver den skjult igen. Kun fejlene bliver stående, til du tænder mikrofonen igen. Tryk først på det vers, du vil begynde med.</p>
   <h4>Knapperne nederst</h4>
   <ul class="cl">
     <li><i>⚙</i> Indstillinger: tajwed-farver, tajwed-regler med stoptegn, og lyd ved fejl.</li>
@@ -308,7 +309,8 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
   </ul>
   <p>Tryk på et ord for at høre det. Tryk på et andet vers for at vælge det.</p>
   <h4>Godt at vide</h4>
-  <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server, og lyden sendes ingen steder hen.</p>
+  <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server.</p>
+  <p id="gemI">Din lyd bliver på telefonen og sendes ingen steder hen.</p>
   <p class="sm"><a href="../klassisk.html">Gammel hifz-version</a> · <button id="fileB" type="button" class="linkb">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden></p>
   <div class="legend" id="legend" hidden></div>
   <p class="sm">Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Hifz-modellen er trænet videre på optagelser fra <a href="https://huggingface.co/datasets/tarteel-ai/tlog">Tarteel TLOG</a> (CC BY 4.0) med <a href="https://huggingface.co/obadx/muaalem-model-v3_2">Quran Muaalem</a> som lærer (<a href="model/QML-LICENSE.txt">Quran Muaalem License 1.0</a>). Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Skrift: KFGQPC HAFS Uthmanic Script fra King Fahd Glorious Quran Printing Complex (<a href="../fonts/KFGQPC-LICENSE.txt">licens</a>), tegnet med <a href="hb/LICENSE">HarfBuzz</a> (MIT). Oplæsning af eksempler: Mishary Alafasy (Quran.com). Side- og linjeinddeling som i Madina-mushaffen (Quran.com, via zonetecde/mushaf-layout).</p>
@@ -318,7 +320,8 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
 
 <script src="ort/ort.wasm.min.js"></script>
 <script src="core.js?v=11"></script>
-<script src="track.js?v=11"></script>
+<script src="track.js?v=12"></script>
+<script src="gem.js?v=1"></script>
 <script src="farver.js?v=11"></script>
 <script src="tegn.js?v=13"></script>
 <script src="regler.js?v=11"></script>
@@ -515,12 +518,12 @@ function render() {
     else if (!lines && w.su >= 0 && i > 0) { if (open) { html += '</span>'; open = 0; } html += `<div class="sh">${esc(Q[w.su][0])}</div>`; }
     if (open !== w.id) { if (open) put('</span> '); put(`<span class="vs${w.id === cur ? ' ca' : ''}">`); open = w.id; }
     let c = STOPS.test(w.t) ? 'w wq' : 'w';
-    const r = byW[w.id] && byW[w.id][w.k];
+    let r = byW[w.id] && byW[w.id][w.k]; if (rest && r && !r.ja && !r.n) r = null; // mikrofonen er slukket: kun fejlene bliver stående
     if (!r && w.k < (HINT[w.id] || 0)) c += w.id === cur ? ' ht' : ''; // vist med pil-knapperne
     else if (r && w.id !== cur && !r.ja && !r.n && !late.has(w.id)) c += ''; // læst rigtigt for mere end KEEP vers siden: almindelige farver igen (kun fejl bliver stående)
     else if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja' : ' ok') : ' hd'; // fejl vises med rødt (ordet står der)
     else if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
-    else if (w.id >= cur) c += ' hd';
+    else if (rest || w.id >= cur || !byW[w.id]) c += ' hd'; // skjult tekst: alt, der ikke er læst i denne oplæsning
     if (w.id === cur) c += ' ca';
     if (w.id === cur && w.k === sel) c += ' sel';
     if (w.id === cur && w.k === nx) c += ' nx';
@@ -546,7 +549,7 @@ function render() {
   for (const id in RES) { n++; RES[id].out.forEach(x => { if (x.notes.some(z => z.severity === 'jali')) ja++; else if (x.notes.length) kh++; else ok++; }); }
   showNotes();
 }
-async function go(id, auto) {
+async function go(id) {
   id = Math.max(1, Math.min(CUM[114], id));
   cur = id; sel = -1; save();
   if (trk && trk.cur !== id) { trk.setVerse(id); if (listening) { trk.enter(id); syncRes(); } } // valgt i menuen eller med pilene
@@ -557,7 +560,7 @@ async function go(id, auto) {
   }
   $('from').value = String(id - CUM[su]);
   let j = 0; JUZ.forEach((x, i) => { if (CUM[x[0] - 1] + x[1] <= id) j = i; }); $('juz').value = String(j); // den juz verset ligger i
-  if (p !== view || !words.length) { if (!await buildPage(p)) return; if (listening && auto) { freshPage(); syncRes(); } }
+  if (p !== view || !words.length) { if (!await buildPage(p)) return; }
   render();
   keepVisible(true);
   getRef(su);
@@ -683,32 +686,34 @@ function restoreRes() {
   if (!trk) return;
   let o = {}; try { o = JSON.parse(localStorage.getItem(resKey()) || '{}'); } catch (e) {}
   trk.clear();
-  for (const id in o) { const V = trk.verse(+id); V.passed = new Set(o[id].p); V.d = o[id].d || 0; V.n = o[id].n || 0; for (const k in o[id].w) { const x = o[id].w[k]; V.w[k] = { index: +k, ok: x.ok, notes: x.n, madd: [], stop: false, word: '' }; } }
+  rest = true; // siden er åbnet igen, eller øvelsen er skiftet: der læses ikke
+  for (const id in o) { if (!Object.values(o[id].w).some(x => !x.ok)) continue; const V = trk.verse(+id); V.passed = new Set(o[id].p); V.d = o[id].d || 0; V.n = o[id].n || 0; for (const k in o[id].w) { const x = o[id].w[k]; V.w[k] = { index: +k, ok: x.ok, notes: x.n, madd: [], stop: false, word: '' }; } }
 }
-function nextWord() { return trk && trk.cur === cur ? trk.next : 0; }
+function nextWord() { return trk && trk.cur === cur && !rest ? trk.next : 0; }
 function syncRes() { saveRes(); for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
 // de vers, der sidst er læst i denne oplæsning (ud over det nuværende): de bliver ved med at være grønne
 const KEEP = 5;
-function lately() { return new Set(Object.keys(RES).map(Number).filter(id => id !== cur && trk && trk.V[id] && !trk.old.has(id)).sort((a, b) => trk.V[b].d - trk.V[a].d || b - a).slice(0, KEEP)); }
+function lately() { return new Set(Object.keys(RES).map(Number).filter(id => id !== cur && trk && trk.V[id]).sort((a, b) => trk.V[b].d - trk.V[a].d || b - a).slice(0, KEEP)); }
 function errorsIn(id) { const R = RES[id]; return R ? R.out.filter(x => !x.ok).length : 0; }
-// En ny oplæsning begynder forfra: siden, man læser på, mister farverne fra sidste gang, og i Hifz skjules ordene igen.
-// Læser man videre på en side med farver fra en tidligere oplæsning, sker det samme dér. Det, der er læst i denne oplæsning, bliver stående
-function freshPage() { for (const id of new Set(words.map(w => w.id))) if (trk.old.has(id)) { trk.forget(id); delete HINT[id]; } }
-function begin() { trk.mode = mode; trk.begin(cur); for (const id of new Set(words.map(w => w.id))) delete HINT[id]; freshPage(); syncRes(); }
+// rest: der læses ikke. Så snart mikrofonen slukker, nulstilles alle sider: de grønne ord bliver normale, og er teksten skjult, skjules alt igen.
+// Fejlene bliver stående, så man kan se dem, til mikrofonen tændes igen. Så begynder alt forfra
+let rest = true;
+const noHints = () => { for (const k in HINT) delete HINT[k]; };
+function begin() { rest = false; noHints(); trk.mode = mode; trk.begin(cur); syncRes(); }
+function settle() { rest = true; noHints(); if (trk) trk.settle(); syncRes(); render(); }
 const IDLE = '<span class="dot off"></span>Lytter ikke';
 function report(id, done) {
   const n = errorsIn(id), v = id - CUM[suOf(id)];
   if (n && done) beep();
 }
 async function handle(evs) {
-  if (evs.length) freshPage();
   syncRes();
   let moved = false;
   for (const e of evs) {
     if (e.type === 'advance') { report(e.from, true); moved = true; }
     if (e.type === 'back') moved = true;
   }
-  if (moved && trk.cur !== cur) await go(trk.cur, true); else render();
+  if (moved && trk.cur !== cur) await go(trk.cur); else render();
 }
 let busy = false, want = 0, lastStep = 0, pauseT = 0;
 function schedule(final) { if (final) pauseT = trk.now(); want = Math.max(want, final ? 2 : 1); if (!busy) pump(); }
@@ -728,6 +733,23 @@ function beep() {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + 0.3); } catch (e) {}
 }
 
+// ---------- gemte læsninger (gem.js): kun på telefoner, der er åbnet med det private link ----------
+const gemInfo = () => ({ app: 12, tilstand: mode, vers: cur, skjult: hide, streng: strict, gammel: oldM });
+// ordene, der er bedømt siden da: vers -> ord -> [rigtigt, tid i læserens ur, [regel, hvad appen skrev]…]
+function gemWords(since) {
+  const o = {};
+  for (const id in trk.V) { const V = trk.V[id]; if (V.d < since) continue; const w = o[id] = {}; for (const k in V.w) { const x = V.w[k]; w[k] = [x.ok ? 1 : 0, V.t[k] == null ? null : +V.t[k].toFixed(2), ...x.notes.map(n => [n.rule, n.msg.da])]; } }
+  return o;
+}
+function gemShow() {
+  const g = Gem.state(), m = Math.round(g.sent / 60);
+  $('gemR').hidden = !Gem.active(); $('gemB').setAttribute('aria-pressed', g.on);
+  $('gemS').textContent = `${m} min gemt indtil nu.` + (g.wait ? ` ${g.wait} venter på at blive sendt.` : '');
+  $('gemI').textContent = g.on ? 'Denne telefon er åbnet med det private link. Derfor bliver alt, der læses her, gemt privat, så appen kan blive bedre til at høre fejl. Du kan slå det fra under indstillinger.' : 'Din lyd bliver på telefonen og sendes ingen steder hen.';
+}
+$('gemB').onclick = () => { Gem.set(!Gem.on()); if (!Gem.on()) Gem.stop(); gemShow(); };
+Gem.init(gemShow).then(fresh => { if (fresh && !rec) st('<span class="dot off"></span>Læsninger bliver nu gemt'); }).catch(e => console.warn('gem:', e));
+
 // ---------- lytning: tryk Start én gang; appen følger med, mens man læser ----------
 const WORKLET = `class Tap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}
 process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b.slice());this.n=0}}}return true}}
@@ -740,10 +762,10 @@ function onBlock(d) {
   let e = 0; for (let k = 0; k < d.length; k++) e += d[k] * d[k];
   lvl = Math.sqrt(e / d.length);
   let x, ev;
-  try { x = rs.push(d); if (!x.length) return; trk.push(x); keepRec(x); ev = vad.push(x); }
+  try { x = rs.push(d); if (!x.length) return; trk.push(x); keepRec(x); Gem.push(x); ev = vad.push(x); }
   catch (e) { console.error(e); st('Fejl i lyden: ' + esc(e.message)); return; }
   if (vad.on) heardAny = Date.now();
-  if (ev === 'end') schedule(true);
+  if (ev === 'end') { schedule(true); Gem.pause(); }
   else if (vad.on && trk.now() - lastStep >= 0.6) schedule(false);
 }
 async function start() {
@@ -771,6 +793,7 @@ async function start() {
     if (!trk) newTracker();
     begin(); render();
     rs = new Track.Resampler(AC.sampleRate); vad = new Track.Vad(0.7); lastStep = trk.now();
+    Gem.start({ now: () => trk.now(), info: gemInfo, words: gemWords });
   } catch (e) { st('Kunne ikke starte: ' + esc(e.message) + '. Genindlæs siden.'); return; }
   listening = true; rec = true; heardAny = 0; lastAct = Date.now();
   const t0 = Date.now();
@@ -782,7 +805,7 @@ async function start() {
     const bar = `<span class="lvl"><i style="width:${Math.min(100, Math.round(Math.sqrt(lvl) * 160))}%"></i></span>`;
     const what = modelNote || (vad.on ? 'Hører dig' : 'Lytter');
     const warn = Date.now() - t0 > 4000 && !heardAny && lvl < 0.0005 ? ' · ingen lyd fra mikrofonen' : '';
-    st(`<span class="dot"></span>${what}${warn}${bar}`);
+    st(`<span class="dot"></span>${what}${!modelNote && Gem.on() ? ' · gemmer' : ''}${warn}${bar}`);
   };
   tick(); timer = setInterval(tick, 300);
 }
@@ -793,7 +816,10 @@ async function stop() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   $('mic').classList.remove('rec'); $('mic').setAttribute('aria-label', 'Start optagelse');
   st(IDLE);
-  schedule(true); // det, man nåede at læse, bedømmes nu
+  rest = true; noHints(); render(); // alt nulstilles med det samme
+  schedule(true); // det, man nåede at læse til sidst, bedømmes nu, så fejl også dér bliver røde
+  const end = Gem.stop(); while (busy) await new Promise(r => setTimeout(r, 100));
+  end(); if (rest) settle(); // lyden er gemt, og nu også de sidste ord
 }
 $('mic').onclick = () => rec ? stop() : start();
 $('fileB').onclick = () => $('file').click();
@@ -918,7 +944,7 @@ function setMode(m, quiet) {
   mode = m; $('modeSel').value = m;
  document.title = m === 'hifz' ? 'Hifz' : 'Tajwed';
   history.replaceState(null, '', '?m=' + m);
-  if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; if (trk) { trk.mode = m; restoreRes(); trk.setVerse(cur); syncRes(); } save(); render(); if (!rec) st(IDLE); }
+  if (!quiet) { let o = {}; try { o = JSON.parse(localStorage.getItem('tajwid') || '{}'); } catch (e) {} setHide(o['hide_' + m] ?? HIDE[m], true); for (const k in RES) delete RES[k]; if (trk) { if (listening) begin(); else { trk.mode = m; restoreRes(); trk.setVerse(cur); syncRes(); } } save(); render(); if (!rec) st(IDLE); }
 }
 $('modeSel').onchange = () => setMode($('modeSel').value);
 $('reset').addEventListener('click', () => $('menu').close());

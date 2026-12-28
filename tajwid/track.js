@@ -172,22 +172,23 @@ class Index {
 class Tracker {
   // o: {refOf(id) -> Promise<aya>, hear(audio16k) -> Promise<{heard, probs, times}>, maxId, mode: 'hifz'|'tajwed', tempo: []}
   constructor(o) {
-    this.o = o; this.mode = o.mode || 'hifz'; this.V = {}; this.cache = {}; this.old = new Set();
+    this.o = o; this.mode = o.mode || 'hifz'; this.V = {}; this.cache = {};
     this.N = 0; this.buf = new Float32Array(SR * 40); this.n = 0;
     this.setVerse(o.id || 1);
   }
   now() { return this.N / SR; }
   setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; this.lost = 0; this.free = true; this.land = null; }
-  // ny oplæsning (der er trykket på mikrofonen): alt bedømmes forfra. old: vers med farver fra en tidligere oplæsning
+  // ny oplæsning (der er trykket på mikrofonen): alt bedømmes forfra
   begin(id) {
     const was = id === this.cur ? this.next : 0; // blev der slukket midt i verset, fortsætter læseren måske derfra
-    this.old = new Set(Object.keys(this.V).map(Number)); this.setVerse(id); this.enter(id); if (was) this.land = was;
+    this.clear(); this.setVerse(id); if (was) this.land = was;
   }
-  forget(id) { if (this.old.delete(id)) this.clear(id); }
+  // oplæsningen er slut: kun fejlene huskes
+  settle() { for (const id in this.V) { const V = this.V[id]; V.passed.clear(); for (const k in V.w) if (V.w[k].ok) { delete V.w[k]; delete V.t[k]; } if (!Object.keys(V.w).length) this.clear(id); } }
   // Læseren går ind i verset. Er det læst før i denne oplæsning, beholder de grønne ord deres farve og bedømmes ikke igen;
-  // kun resten skal læses rigtigt. Er det fra en tidligere oplæsning, begyndes der forfra.
+  // kun resten skal læses rigtigt
   enter(id) {
-    this.forget(id); const V = this.V[id]; if (!V) return;
+    const V = this.V[id]; if (!V) return;
     this.keep(V); V.ev = {};
   }
   // de grønne ord låses. Ord, der er bedømt ud fra lyd efter tb (da man allerede var gået tilbage), hører ikke til og glemmes
