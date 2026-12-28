@@ -294,7 +294,7 @@ dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;bord
   </ol>
   <h4>Farverne</h4>
   <ul class="cl">
-    <li><i style="background:var(--okbg);color:var(--ok)">ord</i> Grøn: læst rigtigt. Ordet bliver ved med at være grønt, når du læser verset igen for at rette en fejl. Går du videre til næste vers, får det sine almindelige farver igen.</li>
+    <li><i style="background:var(--okbg);color:var(--ok)">ord</i> Grøn: læst rigtigt. Ordet bliver ved med at være grønt, når du læser verset igen for at rette en fejl. De sidste 5 vers, du har læst, forbliver grønne. Vers før dem får deres almindelige farver igen.</li>
     <li><i style="background:var(--badbg);color:var(--bad)">ord</i> Rød: en fejl. Den bliver stående, så du kan gå tilbage og trykke på ordet for at se, hvad der var galt, og høre det læst rigtigt.</li>
     <li><i style="background:#c9e2dd">ord</i> Det ord, du er nået til.</li>
   </ul>
@@ -502,7 +502,7 @@ function render() {
   let html = '';
   // hifz: kun ord læst rigtigt i rækkefølge kommer frem; kun det ord, man er nået til, kan blive rødt (uden at vise det)
   const pre = hifzPrefix();
-  const nx = Math.max(nextWord(), HINT[cur] || 0);
+  const nx = Math.max(nextWord(), HINT[cur] || 0), late = lately();
   let open = 0;
   const rows = MUSH && MUSH[view - 1], starts = {};
   if (rows) rows.forEach((r, j) => { if (Array.isArray(r)) starts[r[0] + ':' + r[1]] = j; });
@@ -517,7 +517,7 @@ function render() {
     let c = STOPS.test(w.t) ? 'w wq' : 'w';
     const r = byW[w.id] && byW[w.id][w.k];
     if (!r && w.k < (HINT[w.id] || 0)) c += w.id === cur ? ' ht' : ''; // vist med pil-knapperne
-    else if (r && w.id !== cur && !r.ja && !r.n) c += ''; // læst rigtigt, og man er gået videre: almindelige farver igen (kun fejl bliver stående)
+    else if (r && w.id !== cur && !r.ja && !r.n && !late.has(w.id)) c += ''; // læst rigtigt for mere end KEEP vers siden: almindelige farver igen (kun fejl bliver stående)
     else if (mode === 'hifz' && w.id === cur) c += r ? (r.ja || r.n ? ' ja' : ' ok') : ' hd'; // fejl vises med rødt (ordet står der)
     else if (r) c += r.ja ? ' ja' : r.n ? ' kh' : ' ok';
     else if (w.id >= cur) c += ' hd';
@@ -687,6 +687,9 @@ function restoreRes() {
 }
 function nextWord() { return trk && trk.cur === cur ? trk.next : 0; }
 function syncRes() { saveRes(); for (const k in RES) delete RES[k]; if (trk) for (const id in trk.V) { const r = trk.result(+id); if (r && r.out.length) RES[id] = r; } }
+// de vers, der sidst er læst i denne oplæsning (ud over det nuværende): de bliver ved med at være grønne
+const KEEP = 5;
+function lately() { return new Set(Object.keys(RES).map(Number).filter(id => id !== cur && trk && trk.V[id] && !trk.old.has(id)).sort((a, b) => trk.V[b].d - trk.V[a].d || b - a).slice(0, KEEP)); }
 function errorsIn(id) { const R = RES[id]; return R ? R.out.filter(x => !x.ok).length : 0; }
 // En ny oplæsning begynder forfra: siden, man læser på, mister farverne fra sidste gang, og i Hifz skjules ordene igen.
 // Læser man videre på en side med farver fra en tidligere oplæsning, sker det samme dér. Det, der er læst i denne oplæsning, bliver stående
