@@ -4,8 +4,11 @@
 
 Koran-tekst (Uthmani) fra The Noble Qur'an Encyclopedia via [quran-json](https://github.com/risan/quran-json), CC BY-SA 4.0.
 Sideinddeling (Madani-mushaf, 604 sider) fra [quran-meta](https://www.npmjs.com/package/quran-meta), MIT.
-Tajwid-markering fra [@quran.ws/tajwid-annotations](https://www.npmjs.com/package/@quran.ws/tajwid-annotations), CC BY 4.0 (omsat til farveklasser).
-Skrifttype: DigitalKhatt Madina Quranic af Amine Anane (AGPL-3.0 med font-undtagelse), https://digitalkhatt.org/
+Tajwed-farverne regnes ud i tajwid/farver.js efter de samme regler og farver som et trykt Tajwed-mushaf.
+Den gamle version (klassisk.html): tajwid-markering fra [@quran.ws/tajwid-annotations](https://www.npmjs.com/package/@quran.ws/tajwid-annotations), CC BY 4.0 (omsat til farveklasser).
+Skrifttype: KFGQPC HAFS Uthmanic Script v3.0, King Fahd Glorious Quran Printing Complex. Filen er uændret og må ikke ændres eller sælges, se fonts/KFGQPC-LICENSE.txt.
+Ordene tegnes med HarfBuzz (harfbuzzjs 1.6.4, MIT, tajwid/hb).
+I klassisk.html: DigitalKhatt Madina Quranic af Amine Anane (AGPL-3.0 med font-undtagelse), https://digitalkhatt.org/
 
 Modeller og licenser: se [tajwid/model/NOTICE.txt](tajwid/model/NOTICE.txt). Hifz-modellen er en afledt model under [Quran Muaalem License 1.0](tajwid/model/QML-LICENSE.txt).
 

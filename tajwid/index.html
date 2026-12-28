@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-@font-face{font-family:'DigitalKhatt';src:url(../fonts/digitalkhatt.otf) format('opentype');font-display:swap}
+@font-face{font-family:"KFGQPC Hafs";src:url(../fonts/KFGQPC-Hafs.ttf) format("truetype");font-display:swap}
 /*
 VOICE: rolig, respektfuld, præcis; et øveværktøj, ikke en plakat.
 IDEA: en mushaf-side der fyldes ud ord for ord, mens man reciterer udenad.
@@ -44,7 +44,7 @@ button[hidden]{display:none}
 .shead .ar{font:28px/1.2 "Amiri Quran",serif}
 .stats{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
 .stats b{font-size:18px;color:var(--ink)}
-#text{direction:rtl;text-align:justify;text-align-last:center;font:min(calc((100vw - 22px) / 17),34px)/1.9 "DigitalKhatt","Amiri Quran",serif;min-height:120px;word-spacing:1px}
+#text{direction:rtl;text-align:justify;text-align-last:center;font:min(calc((100vw - 22px) / 17),34px)/1.9 "KFGQPC Hafs","Amiri Quran",serif;min-height:120px;word-spacing:1px}
 .w{padding:0 1px;border-radius:6px;transition:color .25s,background .25s}
 .w.p{color:var(--ink)}
 .hide .w.p{color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat;opacity:1;user-select:none}
@@ -60,8 +60,10 @@ button[hidden]{display:none}
 .tj .w.ok{color:var(--ink)}
 .w.bad *,.w.sk *,.w.hint *{color:inherit!important}
 .hide .w.p *{color:transparent!important}
-.t-g{color:#D46A00}.t-ik,.t-is{color:#B80000}.t-dg,.t-ds{color:#B44FC9}.t-dn,.t-dj{color:#A0A0A0}.t-ib{color:#3366CC}.t-q{color:#2E9E00}
-.t-m4{color:#4057D9}.t-m5{color:#1E3AA8}.t-m6{color:#0A1F7A}
+/* Tajwed-farver, målt på det trykte Tajwed-mushaf (side 24 og 39). Klasserne svarer til bogstaverne i farver.js */
+.f-s{color:#a7a8a4}.f-g{color:#04943d}.f-t{color:#046994}.f-q{color:#069ce4}.f-l{color:#aa055f}.f-w{color:#e5057d}.f-o{color:#ee7c04}.f-m{color:#c79205}
+#text{--ink:#000;color:#000}
+.tg{height:.5em;overflow:visible;vertical-align:baseline}.tg path{fill:currentColor;stroke:currentColor;stroke-width:36;stroke-linejoin:round}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px;color:var(--mute)}.legend span b{font-size:16px}
 .w.cur{box-shadow:inset 0 -3px 0 var(--acc)}
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
@@ -106,16 +108,16 @@ dialog#info .x{position:sticky;top:0;float:right;height:36px;width:36px;padding:
 .vs.ca{background:#e9f2f1;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:.12em 0;border-radius:4px}
 .w{position:relative} /* ordene (og stregerne for skjulte ord) tegnes oven på versets baggrund */
 .w.nx{background:#c9e2dd;box-shadow:0 0 0 2px #c9e2dd}
-.hide .w.hd.nx{background:#c9e2dd repeating-linear-gradient(90deg,var(--acc) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat}
+.hide .w.hd.nx{background:#c9e2dd repeating-linear-gradient(90deg,var(--acc) 0 70%,transparent 70% 100%) 0 calc(100% - .28em)/100% 2px no-repeat}
 .w.sel{box-shadow:0 0 0 2px var(--acc)}
-.hide .w.hd{color:transparent!important;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) bottom/100% 2px no-repeat}
+.hide .w.hd{color:transparent!important;background:repeating-linear-gradient(90deg,var(--line) 0 70%,transparent 70% 100%) 0 calc(100% - .28em)/100% 2px no-repeat}
 .hide .w.hd *{color:transparent!important}
 .ay.ca{background:var(--acc);color:#fff;border-color:var(--acc)}
 .prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 4px 0}.prog i{display:block;height:100%;width:0;background:var(--acc)}
 .notes{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .notes li{padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;cursor:pointer;background:var(--page)}
 .notes li.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.notes .ar{font:24px/1.5 "DigitalKhatt","Amiri Quran",serif;direction:rtl}
+.notes .ar{font:24px/1.5 "KFGQPC Hafs","Amiri Quran",serif;direction:rtl}
 .notes .m{display:block;margin-top:2px}.notes .ma{display:block;direction:rtl;font:15px/1.6 system-ui,sans-serif;color:var(--mute)}
 .tag.ja{background:var(--badbg);color:var(--bad)}.tag.kh{background:var(--skipbg);color:var(--skip)}.tag.md{background:#e8edf9;color:#3550a8}
 details{margin-top:12px;font-size:13px;color:var(--mute)}details .ph{direction:rtl;font:18px/1.8 system-ui,sans-serif;word-break:break-all;color:var(--ink)}
@@ -132,13 +134,13 @@ html{height:100%;overflow:hidden}
 body{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none}
 .mode{display:flex;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .mode button{flex:1;border:0;border-radius:0;height:34px;font-size:15px}.mode button[aria-pressed=true]{background:var(--acc);color:#fff}
-.hide .w.hd.ja{background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) bottom/100% 3px no-repeat}
+.hide .w.hd.ja{background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) 0 calc(100% - .28em)/100% 3px no-repeat}
 dialog#pop{border:1px solid var(--line);border-radius:14px;padding:14px 16px;max-width:min(420px,90vw);color:var(--ink);background:#fff}
 dialog#pop::backdrop{background:rgb(0 0 0/.3)}dialog#pop .x{float:right;height:34px;width:34px;padding:0}
-dialog#pop .ar{display:block;font:34px/1.7 "DigitalKhatt","Amiri Quran",serif;direction:rtl;text-align:center;color:var(--bad);margin:6px 0}
+dialog#pop .ar{display:block;font:34px/1.7 "KFGQPC Hafs","Amiri Quran",serif;direction:rtl;text-align:center;color:var(--bad);margin:6px 0}
 dialog#pop ul{padding-inline-start:18px;margin:6px 0 12px}dialog#pop li{margin:4px 0}dialog#pop .ma{display:block;direction:rtl;color:var(--mute);font-size:14px}
 dialog#pop #popS{width:100%;height:42px}
-.hide .w.hd.ja{background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) bottom/100% 3px no-repeat,var(--badbg)!important;box-shadow:0 0 0 2px var(--badbg)}
+.hide .w.hd.ja{background:repeating-linear-gradient(90deg,var(--bad) 0 70%,transparent 70% 100%) 0 calc(100% - .28em)/100% 3px no-repeat,var(--badbg)!important;box-shadow:0 0 0 2px var(--badbg)}
 .hide .w.hd.ja.nx{box-shadow:0 0 0 2px #c9e2dd}
 /* mushaf: én rigtig side (15 linjer) ad gangen, uden at skulle rulle */
 .wrap{padding:6px 8px 0}
@@ -149,9 +151,9 @@ dialog#menu::backdrop{background:rgb(0 0 0/.3)}dialog#menu h3{margin:0 0 10px;fo
 dialog#menu .bar{margin:0}dialog#menu select{max-width:100%}
 .page{padding:4px 6px;border-radius:10px;box-shadow:none}
 #text.mus{display:flex;flex-direction:column;justify-content:space-between;line-height:1;min-height:0;font-size:var(--fs,22px)}
-#text.mus .ln{display:block;white-space:nowrap;word-spacing:-.12em;text-align:justify;text-align-last:justify;height:var(--lh);line-height:var(--lh);overflow:visible}
+#text.mus .ln{display:block;white-space:nowrap;word-spacing:-.15em;text-align:justify;text-align-last:justify;height:var(--lh);line-height:var(--lh);overflow:visible}
 #text.mus .ln.c{text-align:center;text-align-last:center}
-#text.mus .ln.sh{text-align:center;text-align-last:center;border:1.5px solid var(--acc);border-radius:8px;color:var(--acc);font-size:.8em;height:calc(var(--lh) * .86);line-height:calc(var(--lh) * .86);margin:calc(var(--lh) * .07) 4px}
+#text.mus .ln.sh{word-spacing:0;text-align:center;text-align-last:center;border:1.5px solid var(--acc);border-radius:8px;color:var(--acc);font-size:.8em;height:calc(var(--lh) * .86);line-height:calc(var(--lh) * .86);margin:calc(var(--lh) * .07) 4px}
 #text.mus .ln.bs{text-align:center;text-align-last:center}
 #text.mus.meas .ln{text-align:right;text-align-last:right}
 #text.mus .ay{font-size:.62em;vertical-align:.15em}
@@ -207,6 +209,23 @@ dialog#menu{width:min(440px,94vw)}
 #text .w.ja{color:var(--bad)!important}#text .w.kh{color:var(--skip)!important}
 dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(440px,92vw);color:var(--ink);background:#fff}dialog#aiN::backdrop{background:rgb(0 0 0/.35)}dialog#aiN h3{margin:0 0 8px}dialog#aiN .aiT{border:0;padding:0;margin:0;color:var(--ink)}dialog#aiN .aiT p:not(.arN){font-size:16px}dialog#aiN #aiOk{width:100%;height:42px;margin-top:10px}
 .guide .arN{font:18px/1.8 "Amiri Quran","Geeza Pro",serif;text-align:right}
+/* siden med Tajwed-regler: fylder hele skærmen */
+dialog#rules{width:100%;max-width:none;height:100%;max-height:none;margin:0;border:0;padding:0;background:#fff;color:var(--ink);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#rules header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;background:var(--acc);color:#fff;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
+#rules header button{flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:none;color:#fff;font-size:30px;line-height:1}
+#rules header h3{flex:1;margin:0;font-size:17px;text-align:center;padding-right:50px}
+#rulT{max-width:600px;margin:0 auto;padding:4px 18px calc(28px + env(safe-area-inset-bottom))}
+#rulT h4{margin:26px 0 4px;font-size:18px}#rulT h4:first-child{margin-top:16px}#rulT h4 small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}
+.rs{list-style:none;margin:0;padding:0}.rs li{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rs i{flex:0 0 46px;width:46px;height:46px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.rs div{flex:1}.rs b,.rs span{display:block}.rs b{font-size:16px}.rs span{font-size:14px;line-height:1.4;color:var(--mute);margin-top:1px}.rs em{flex:0 0 auto;font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+.rr{padding:14px 0 12px;border-bottom:1px solid var(--line)}
+.rh{display:flex;align-items:center;gap:12px}.rh>i{flex:0 0 26px;height:26px;border-radius:6px;background:currentColor}.rh b{flex:1;font-size:16px}
+.rh .pl{flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:none;color:var(--acc);display:flex;align-items:center;justify-content:center}
+.pl .off,.pl.on .on{display:none}.pl.on .off{display:inline}
+.rr p{margin:4px 0 0;font-size:15px;line-height:1.75}.ra{display:inline;font-size:1.45em;line-height:1;color:#000;margin:0 .12em}
+.rx{font:27px/2.1 "KFGQPC Hafs","Amiri Quran",serif;color:#000;margin-top:4px}.rv{font-size:12px;color:var(--mute);text-align:right}
+.re{font-size:13px;color:var(--bad);margin-top:4px}
 </style>
 </head>
 <body>
@@ -222,7 +241,8 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
 <div class="seg" role="group" aria-label="Visning" hidden><button id="mHide" aria-pressed="false">Skjul tekst</button><button id="mShow" aria-pressed="true">Vis tekst</button></div>
 <div class="set">
   <div class="row"><div class="tx"><b>Tajwed-farver</b><span>Tajwed er reglerne for, hvordan Koranen udtales rigtigt: hvor lyden skal være nasal, hvor bogstaver smelter sammen, og hvor vokaler skal trækkes lange. Slår du det til, får bogstaverne farver efter reglerne.</span></div><button id="tjB" class="sw" role="switch" aria-pressed="false" aria-label="Tajwed-farver"><i></i></button></div>
-  <div class="lg"><span><b class="t-g">●</b> Ghunna (nasallyd)</span><span><b class="t-ik">●</b> Ikhfa (skjult n)</span><span><b class="t-dg">●</b> Idgham (sammensmeltning)</span><span><b class="t-dn">●</b> Idgham uden ghunna</span><span><b class="t-ib">●</b> Iqlab (n bliver m)</span><span><b class="t-q">●</b> Qalqala (eko)</span><span><b class="t-m4">●</b> Madd (lang vokal)</span></div>
+  <div class="lg"><span><b class="f-g">●</b> Nasallyd (ghunna)</span><span><b class="f-s">●</b> Siges ikke</span><span><b class="f-q">●</b> Ekko (qalqala)</span><span><b class="f-t">●</b> Tung lyd</span><span><b class="f-m">●</b> Træk 2</span><span><b class="f-o">●</b> Træk 2, 4 eller 6</span><span><b class="f-w">●</b> Træk 4 eller 5</span><span><b class="f-l">●</b> Træk 6</span></div>
+  <button id="rulB" class="row lnk" aria-haspopup="dialog"><div class="tx"><b>Tajwed-regler og stoptegn</b><span>Hvad farverne og tegnene betyder, med eksempler du kan høre.</span></div><em>›</em></button>
   <div class="row"><div class="tx"><b>Ny Hifz-model</b><span>Trænet på optagelser fra almindelige læsere, så den giver langt færre falske fejl på almindelige stemmer. Slå fra for at bruge den gamle model. Tajwed bruger altid den oprindelige model.</span></div><button id="newMB" class="sw" role="switch" aria-pressed="true" aria-label="Ny Hifz-model"><i></i></button></div>
   <div class="row"><div class="tx"><b>Streng kontrol (Hifz)</b><span>Markerer alle fejl, appen hører, også når den ikke er helt sikker. Fanger flere rigtige fejl, men giver af og til et rødt ord, selvom du læste rigtigt. Slå fra for færre falske fejl.</span></div><button id="strictB" class="sw" role="switch" aria-pressed="true" aria-label="Streng kontrol"><i></i></button></div>
   <div class="row"><div class="tx"><b>Lyd ved fejl</b><span>Et kort bip, når et ord bliver læst forkert, så du opdager det uden at kigge.</span></div><button id="sndB" class="sw" role="switch" aria-pressed="false" aria-label="Lyd ved fejl"><i></i></button></div>
@@ -254,6 +274,7 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
 <dialog id="aiN"><h3>Før du begynder</h3>
 <div class="note guide aiT"><p>Denne Koran-lærer er en model med kunstig intelligens, som kan tage fejl. Den er kun til hjælp, og du må ikke forlade dig på den. Den erstatter ikke en dygtig lærer med tilladelse til at undervise, for Koranen læres kun ved mundtlig overlevering (mushafaha).</p><p class="arN" lang="ar" dir="rtl">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p></div>
 <button id="aiOk" class="tjb">Forstået</button></dialog>
+<dialog id="rules"><header><button id="rulX" aria-label="Tilbage">‹</button><h3>Tajwed-regler</h3></header><div id="rulT"></div></dialog>
 <dialog id="info"><button id="infoX" class="x" aria-label="Luk">✕</button><h3>Sådan bruger du appen</h3>
 <div class="note guide">
   <h4>Appen er en hjælp, ikke en lærer</h4>
@@ -277,7 +298,7 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
   </ul>
   <h4>Knapperne nederst</h4>
   <ul class="cl">
-    <li><i>⚙</i> Indstillinger: tajwed-farver og lyd ved fejl.</li>
+    <li><i>⚙</i> Indstillinger: tajwed-farver, tajwed-regler med stoptegn, og lyd ved fejl.</li>
     <li><i>👁</i> Vis eller skjul teksten.</li>
     <li><i>‹</i> Vis næste ord, hvis du sidder fast.</li>
     <li><i>«</i> Vis hele verset. Tryk igen for at gå til næste vers.</li>
@@ -287,7 +308,7 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
   <p>Første gang hentes modellen (23 MB). Derefter kører alt på telefonen, gratis og uden server, og lyden sendes ingen steder hen.</p>
   <p class="sm"><a href="../klassisk.html">Gammel hifz-version</a> · <button id="fileB" type="button" class="linkb">Analysér en lydfil</button><input type="file" id="file" accept="audio/*" hidden></p>
   <div class="legend" id="legend" hidden></div>
-  <p class="sm">Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Hifz-modellen er trænet videre på optagelser fra <a href="https://huggingface.co/datasets/tarteel-ai/tlog">Tarteel TLOG</a> (CC BY 4.0) med <a href="https://huggingface.co/obadx/muaalem-model-v3_2">Quran Muaalem</a> som lærer (<a href="model/QML-LICENSE.txt">Quran Muaalem License 1.0</a>). Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Tajwed-farver fra @quran.ws/tajwid-annotations (CC BY 4.0). Side- og linjeinddeling som i Madina-mushaffen (Quran.com, via zonetecde/mushaf-layout).</p>
+  <p class="sm">Model: <a href="https://huggingface.co/Hisnlabs/tajweed-v2">HisnLabs tajweed-v2</a> (Apache-2.0), regler oversat fra dens imam.py. Hifz-modellen er trænet videre på optagelser fra <a href="https://huggingface.co/datasets/tarteel-ai/tlog">Tarteel TLOG</a> (CC BY 4.0) med <a href="https://huggingface.co/obadx/muaalem-model-v3_2">Quran Muaalem</a> som lærer (<a href="model/QML-LICENSE.txt">Quran Muaalem License 1.0</a>). Udtale-reference: quran-transcript (MIT). Uthmani-tekst fra The Noble Qur'an Encyclopedia via quran-json (CC BY-SA 4.0). Skrift: KFGQPC HAFS Uthmanic Script fra King Fahd Glorious Quran Printing Complex (<a href="../fonts/KFGQPC-LICENSE.txt">licens</a>), tegnet med <a href="hb/LICENSE">HarfBuzz</a> (MIT). Oplæsning af eksempler: Mishary Alafasy (Quran.com). Side- og linjeinddeling som i Madina-mushaffen (Quran.com, via zonetecde/mushaf-layout).</p>
 </div>
 </dialog>
 </div>
@@ -295,16 +316,18 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
 <script src="ort/ort.wasm.min.js"></script>
 <script src="core.js?v=10"></script>
 <script src="track.js?v=10"></script>
+<script src="farver.js?v=11"></script>
+<script src="tegn.js?v=11"></script>
+<script src="regler.js?v=11"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const D = s => s.replace(/ٗ/g,'ࣰ').replace(/ٞ/g,'ࣱ').replace(/ٖ/g,'ࣲ').replace(/ۤ/g,'ٓ').replace(/ /g,' ');
+const D = s => s.replace(/\u2009/g, ' '); // skriften har ikke det tynde mellemrum
 const PAGES=[1,8,13,24,32,37,45,56,65,69,77,84,91,96,101,109,113,120,127,134,142,149,153,161,171,177,184,189,194,198,204,210,218,223,227,232,238,241,245,253,256,260,264,267,272,277,282,289,290,294,303,309,316,323,331,339,346,355,364,371,377,385,394,402,409,415,426,434,442,447,451,459,467,474,480,488,494,500,505,508,513,517,520,527,531,538,545,553,559,568,573,580,585,588,595,599,607,615,621,628,634,641,648,656,664,669,672,675,679,683,687,693,701,706,711,715,720,727,734,740,746,752,759,765,773,778,783,790,798,808,817,825,834,842,849,858,863,871,880,884,891,900,908,914,921,927,932,936,941,947,955,966,977,985,992,998,1006,1012,1022,1028,1036,1042,1050,1059,1075,1085,1092,1098,1104,1110,1114,1118,1125,1133,1142,1150,1161,1169,1177,1186,1194,1201,1206,1213,1222,1230,1236,1242,1249,1256,1262,1267,1272,1276,1283,1290,1297,1304,1308,1315,1322,1329,1335,1342,1347,1353,1358,1365,1371,1379,1385,1390,1398,1407,1418,1426,1435,1443,1453,1462,1471,1479,1486,1493,1502,1511,1519,1527,1536,1545,1555,1562,1571,1582,1591,1601,1611,1619,1627,1634,1640,1649,1660,1666,1675,1683,1692,1700,1708,1713,1721,1726,1736,1742,1750,1756,1761,1769,1775,1784,1793,1803,1818,1834,1854,1873,1893,1908,1916,1928,1936,1944,1956,1966,1974,1981,1989,1995,2004,2012,2020,2030,2037,2047,2057,2068,2079,2088,2096,2105,2116,2126,2134,2145,2156,2161,2168,2175,2186,2194,2202,2215,2224,2238,2251,2262,2276,2289,2302,2315,2327,2346,2361,2386,2400,2413,2425,2436,2447,2462,2474,2484,2494,2508,2519,2528,2541,2556,2565,2574,2585,2596,2601,2611,2619,2626,2634,2642,2651,2660,2668,2674,2691,2701,2716,2733,2748,2763,2778,2792,2802,2812,2819,2823,2828,2835,2845,2850,2853,2858,2867,2876,2888,2899,2911,2923,2933,2952,2972,2993,3016,3044,3069,3092,3116,3139,3160,3173,3182,3195,3204,3215,3223,3236,3248,3258,3266,3274,3281,3288,3296,3303,3312,3323,3330,3337,3347,3355,3364,3371,3379,3386,3393,3404,3415,3425,3434,3442,3451,3460,3470,3481,3489,3498,3504,3515,3524,3534,3540,3549,3556,3564,3569,3577,3584,3588,3596,3607,3614,3621,3629,3638,3646,3655,3664,3672,3679,3691,3699,3705,3718,3733,3746,3760,3776,3789,3813,3840,3865,3891,3915,3942,3971,3987,3997,4013,4032,4054,4064,4069,4080,4090,4099,4106,4115,4126,4133,4141,4150,4159,4167,4174,4183,4192,4200,4211,4219,4230,4239,4248,4257,4265,4273,4283,4288,4295,4304,4317,4324,4336,4348,4359,4373,4386,4399,4415,4433,4454,4474,4487,4496,4506,4516,4525,4531,4539,4546,4557,4565,4575,4584,4593,4599,4607,4612,4617,4624,4631,4646,4666,4682,4706,4727,4750,4767,4785,4811,4829,4853,4874,4896,4918,4942,4969,4996,5030,5056,5079,5087,5094,5100,5105,5111,5116,5126,5130,5136,5143,5151,5156,5162,5169,5178,5186,5193,5200,5209,5218,5223,5230,5237,5242,5254,5268,5287,5314,5332,5358,5386,5415,5430,5448,5461,5476,5495,5513,5543,5571,5597,5617,5642,5673,5703,5728,5759,5801,5830,5855,5883,5910,5932,5964,5994,6017,6044,6073,6099,6126,6138,6156,6177,6194,6208,6222];
 const JUZ=[[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
-const TC=['m6','m5','m4','q','ib','is','ik','ds','dg','dn','dj','g','m2'];
 const isText = t => /[\u0621-\u064A\u0671-\u06D3]/.test(t);
-let Q = null, TJ = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
+let Q = null, CUM = [0], REF = {}, cur = 1, words = [], view = 0, tj = false, hide = false, snd = false;
 let oldM = false, strict = true, modelF = '';
 const strictO = () => strict ? { minP: 0, minJ: 0, soft: 0 } : { minP: undefined, minJ: undefined, soft: 1.5 }; // soft: hvor meget tydeligere en fejl skal være, før ordet bliver rødt
 const modelFile = () => (mode === 'hifz' && !oldM) ? 'model/hifz-v3-int8.onnx' : 'model/model-int8.onnx';
@@ -338,7 +361,7 @@ async function load() {
   oldM = !!saved.oldM; $('newMB').setAttribute('aria-pressed', !oldM);
   strict = saved.strict !== false; $('strictB').setAttribute('aria-pressed', strict);
   setTj(!!saved.tj, true); setHide(saved['hide_' + mode] ?? HIDE[mode], true); setMode(mode, true);
-  fetch('../tajwid.json').then(r => r.json()).then(d => { TJ = d; words.forEach(w => w.h = null); render(); }).catch(() => {});
+  Tegn.load('../fonts/KFGQPC-Hafs.ttf').then(() => { words.forEach(w => w.h = null); render(); }).catch(() => {});
   try { MUSH = await (await fetch('mushaf.json?v=2')).json(); prepMush(); } catch (e) { MUSH = null; PS = VPAGE = null; }
   if (document.fonts) document.fonts.ready.then(() => { if (MUSH) render(); });
   newTracker(); restoreRes(); syncRes();
@@ -355,27 +378,29 @@ async function buildPage(p) {
   words = [];
   for (let id = a; id <= b; id++) {
     const su = suOf(id), vi = id - CUM[su] - 1, v = Q[su][2][vi], r = (await getRef(su))[vi], first = words.length;
-    if (r.d) {
-      let off = 0;
-      for (const t of v.split(/([  ]+)/)) {
-        const L = [...t].length;
-        if (!t.trim()) { off += L; continue; }
-        if (!isText(t)) { if (words.length > first) words[words.length - 1].t += ' ' + t; off += L; continue; }
-        words.push({ t, id, o: off, k: words.length - first, su: vi === 0 && words.length === first ? su : -1 }); off += L;
-      }
-    } else r.w.forEach((t, k) => words.push({ t, id, o: -1, k, su: vi === 0 && k === 0 ? su : -1 }));
+    let off = 0, pre = '';
+    const add = (t, n) => { words.push({ t, id, o: off, n, k: words.length - first, su: vi === 0 && words.length === first ? su : -1, pre }); pre = ''; off += n; };
+    for (const t of v.split(/([ \u2009]+)/)) {
+      const L = [...t], c = L.length;
+      if (!t.trim()) { off += c; continue; }
+      if (!isText(t)) { if (words.length > first) words[words.length - 1].t += ' ' + t; else pre = t; off += c; continue; } // tegn for sig selv: ۞ før verset, ۩ efter ordet
+      // fem steder skriver mushaffen to ord sammen (fx مَالِيَ), men ordlyden og modellen har to: del dem samme sted
+      const nl = x => (x.match(/[\u0621-\u063F\u0641-\u064A\u0671]/g) || []).length, k = words.length - first;
+      if (!r.d && r.w[k + 1] && nl(t) === nl(r.w[k]) + nl(r.w[k + 1])) {
+        let e = 0, n = 0; const want = nl(r.w[k]); while (n < want || /\p{M}/u.test(L[e])) { if (nl(L[e])) n++; e++; }
+        add(L.slice(0, e).join(''), e); add(L.slice(e).join(''), c - e);
+      } else add(t, c);
+    }
     words[words.length - 1].a = vi + 1;
   }
   view = p;
 }
-function wh(w) {
-  if (!tj || !TJ || w.o < 0) return esc(D(w.t)); if (w.h) return w.h;
-  const r = TJ[w.id - 1] || [], cs = [...w.t], col = new Array(cs.length).fill(-1);
-  for (let k = 0; k < r.length; k += 3) { const a = r[k] - w.o, b = a + r[k + 1]; for (let j = Math.max(0, a); j < Math.min(cs.length, b); j++) col[j] = r[k + 2]; }
-  const M = /\p{M}/u; for (let j = 0; j < cs.length; j++) { if (!M.test(cs[j])) continue; let b = j; while (b > 0 && M.test(cs[b])) b--; if (col[b] < 0 && col[j] >= 0) { for (let x = b; x < j; x++) col[x] = col[j]; } col[j] = col[b]; }
-  let o = '', j = 0; while (j < cs.length) { let e = j; while (e < cs.length && col[e] === col[j]) e++; const seg = esc(D(cs.slice(j, e).join(''))); o += col[j] < 0 ? seg : `<span class="t-${TC[col[j]]}">${seg}</span>`; j = e; }
-  return w.h = o;
-}
+// ordet tegnet med skriften fra mushaffen; med Tajwed-farver får hvert tegn sin egen farve
+const FARVE = {}; // vers-id -> én farve pr. tegn
+function farveOf(id) { if (!FARVE[id]) { const su = suOf(id); FARVE[id] = Farver.farver(Q[su][2][id - CUM[su] - 1]); } return FARVE[id]; }
+const tegn = (t, cols) => Tegn.svg(t, cols) || esc(D(t));
+function wh(w) { return w.h || (w.h = tegn(w.t, tj ? farveOf(w.id).slice(w.o, w.o + w.n).join('') : '')); }
+const bism = () => tegn(Q[0][2][0], tj ? farveOf(1).join('') : ''); // linjen over surahen
 // sørg for at ordet man er ved (og linjen efter) ikke ligger under knapperne i bunden eller over toppen
 function keepVisible(first) {
   const el = document.querySelector('#text .w.nx') || document.querySelector('#text .w.ca'); if (!el) return;
@@ -391,14 +416,16 @@ function fit() {
   const H = Math.max(240, Math.min(window.innerHeight, dock) - (top - document.body.scrollTop) - pagerH);
   const lh = Math.floor(H / n);
   T.style.setProperty('--lh', lh + 'px'); T.style.height = (lh * n) + 'px';
-  // mål den naturlige bredde ved en prøvestørrelse
-  T.style.setProperty('--fs', '20px'); T.classList.add('meas');
-  let wmax = 1; const rg = document.createRange(); for (const ln of T.querySelectorAll('.ln:not(.sh):not(.bs)')) { rg.selectNodeContents(ln); wmax = Math.max(wmax, rg.getBoundingClientRect().width); }
+  // mål den naturlige bredde ved en prøvestørrelse, og én gang til ved den fundne (afstandene om versnumrene er faste)
+  const rg = document.createRange(), W = T.clientWidth - 4;
+  const wide = fs => { T.style.setProperty('--fs', fs + 'px'); let w = 1; for (const ln of T.querySelectorAll('.ln:not(.sh):not(.bs)')) { rg.selectNodeContents(ln); w = Math.max(w, rg.getBoundingClientRect().width); } return w; };
+  T.classList.add('meas');
+  let fs = Math.min(20 * W / wide(20), lh / 1.45); fs = Math.floor(10 * Math.min(fs, fs * W / wide(fs))) / 10;
   T.classList.remove('meas');
-  const W = T.clientWidth - 4, fs = Math.min(20 * W / wmax, lh / 1.45);
-  T.style.setProperty('--fs', fs.toFixed(1) + 'px');
+  T.style.setProperty('--fs', fs + 'px');
 }
 window.addEventListener('resize', () => { if ($('text').classList.contains('mus')) fit(); });
+let DRAWN = null; // linjerne, som de står på skærmen nu
 function render() {
   if (!words.length) return;
   const byW = {};
@@ -427,15 +454,19 @@ function render() {
     if (w.id === cur) c += ' ca';
     if (w.id === cur && w.k === sel) c += ' sel';
     if (w.id === cur && w.k === nx) c += ' nx';
+    if (w.pre) put(`<span class="hz">${tegn(w.pre)}</span> `);
     put(`<span class="${c}" data-i="${i}">${wh(w)}</span>${w.a ? ` <span class="ay${w.id === cur ? ' ca' : ''}">${w.a.toLocaleString('ar-EG')}</span>` : ' '}`);
   });
   if (open) put('</span>');
-  if (lines) html = rows.map((r, j) => typeof r === 'string'
-    ? (r === 'B' ? '<div class="ln bs">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>' : `<div class="ln sh">سُورَةُ ${esc(Q[+r.slice(1)][0])}</div>`)
-    : `<div class="ln${view <= 2 ? ' c' : ''}">${lines[j]}</div>`).join('');
-  $('text').classList.toggle('mus', !!lines);
-  $('text').innerHTML = html;
-  if (lines) fit();
+  const T = $('text'), L = lines && rows.map((r, j) => typeof r === 'string'
+    ? (r === 'B' ? `<div class="ln bs">${bism()}</div>` : `<div class="ln sh">سُورَةُ ${esc(Q[+r.slice(1)][0])}</div>`)
+    : `<div class="ln${view <= 2 ? ' c' : ''}">${lines[j]}</div>`);
+  T.classList.toggle('mus', !!lines);
+  // mens man læser, skifter kun få linjer: tegn kun dem om, og mål kun siden igen, når ordene eller skriften er nye
+  const key = lines ? [view, Tegn.ready, document.fonts ? document.fonts.status : ''].join() : '';
+  if (lines && DRAWN && DRAWN.key === key && T.children.length === L.length) L.forEach((x, j) => { if (x !== DRAWN.L[j]) T.children[j].outerHTML = x; });
+  else { T.innerHTML = lines ? L.join('') : html; if (lines) fit(); }
+  DRAWN = lines ? { key, L } : null;
   if (listening) requestAnimationFrame(() => keepVisible(false));
   $('text').classList.toggle('hide', hide); $('text').classList.toggle('tj', tj);
   const su = suOf(cur);
@@ -477,7 +508,7 @@ $('text').onclick = e => {
   const su = suOf(w.id), play = () => say(su + 1, w.id - CUM[su], w.k + 1);
   const R = RES[cur], x = R && R.out.find(y => y.index === w.k && !y.pending);
   if (x && x.notes.length) { // fejl: vis den i en pop-up
-    $('popB').innerHTML = `<b>Ord ${w.k + 1}</b><span class="ar">${esc(D(w.t))}</span><ul>${x.notes.map(n => `<li>${esc(n.msg.da)}<span class="ma">${esc(n.msg.ar)}</span></li>`).join('')}</ul>`;
+    $('popB').innerHTML = `<b>Ord ${w.k + 1}</b><span class="ar">${tegn(w.t)}</span><ul>${x.notes.map(n => `<li>${esc(n.msg.da)}<span class="ma">${esc(n.msg.ar)}</span></li>`).join('')}</ul>`;
     $('popS').onclick = play; $('pop').showModal(); return;
   }
   play();
@@ -501,7 +532,7 @@ function showNotes() {
     if (x.index === sel && (madd || !x.notes.length)) items.push(`<li data-k="${x.index}" class="sel"><span class="ar">${esc(D(x.word))}</span> ${x.notes.length ? '' : '<span class="tag md">fint</span>'} ${madd}</li>`);
   });
   $('notes').innerHTML = items.join('') || '<li>Ingen bemærkninger til dette vers. Flot!</li>';
-  $('phD').hidden = false; $('phH').textContent = R.heard; $('phE').textContent = R.ref.phonemes.join('');
+  $('phD').hidden = !R.ref; if (R.ref) { $('phH').textContent = R.heard; $('phE').textContent = R.ref.phonemes.join(''); } // gemte resultater har ikke lydene med
 }
 $('notes').onclick = e => { const li = e.target.closest('li[data-k]'); if (!li) return; sel = +li.dataset.k; render(); };
 
@@ -767,6 +798,30 @@ $('reset').onclick = () => { if (trk) { trk.clear(); trk.setVerse(cur); saveRes(
 { let seen = false; try { seen = localStorage.getItem('tajwid.ai') === '1'; } catch (e) {} if (!seen) $('aiN').showModal(); }
 $('aiN').oncancel = e => e.preventDefault();
 $('aiOk').onclick = () => { try { localStorage.setItem('tajwid.ai', '1'); } catch (e) {} $('aiN').close(); };
+// Tajwed-regler: undersiden bygges første gang, den åbnes. ▶ afspiller hele verset (samme afspiller som ordene, så mikrofonen ikke tager det for læsning)
+let rulOn = null, rulReady = null;
+const rulStop = () => { if (rulOn) { rulOn.classList.remove('on'); rulOn = null; } };
+['ended', 'pause'].forEach(e => wbw.addEventListener(e, rulStop));
+$('rulB').onclick = () => {
+  if (!Q) return;
+  if (rulReady !== Tegn.ready) { $('rulT').innerHTML = Regler.html(Q); rulReady = Tegn.ready; }
+  $('menu').close(); $('rules').showModal(); $('rules').scrollTop = 0;
+};
+$('rulX').onclick = () => { $('rules').close(); $('menu').showModal(); };
+$('rules').addEventListener('close', () => { if (rulOn) wbw.pause(); });
+$('rulT').onclick = e => {
+  const b = e.target.closest('.pl'); if (!b) return;
+  const same = rulOn === b; wbw.pause(); rulStop(); if (same) return;
+  const box = b.closest('.rr'), old = box.querySelector('.re'); if (old) old.remove();
+  const [s, v] = b.dataset.v.split(':').map(Number), f = String(s).padStart(3, '0') + String(v).padStart(3, '0') + '.mp3';
+  const src = ['https://verses.quran.com/Alafasy/mp3/' + f, 'https://everyayah.com/data/Alafasy_128kbps/' + f];
+  const next = () => {
+    if (rulOn !== b) return;
+    if (!src.length) { rulStop(); box.insertAdjacentHTML('beforeend', '<div class="re">Lyden kunne ikke hentes. Tjek, at du har internet.</div>'); return; }
+    wbw.src = src.shift(); wbw.play().catch(() => {});
+  };
+  wbw.onerror = next; rulOn = b; b.classList.add('on'); next();
+};
 $('infoB').onclick = () => { $('menu').close(); $('info').showModal(); };
 $('infoX').onclick = () => $('info').close();
 $('menuB').onclick = () => $('menu').showModal(); $('menuX').onclick = () => $('menu').close();
