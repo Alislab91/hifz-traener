@@ -267,6 +267,7 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
     <li>Vælg surah, juz eller vers øverst, eller bladr ved at trække i siden.</li>
     <li>Tryk på den grønne mikrofonknap og læs det markerede vers. Knappen bliver rød, mens appen lytter.</li>
     <li>Appen følger med, mens du læser, og går selv videre til næste vers. Læser du et vers forfra, følger den med tilbage.</li>
+    <li>Er teksten vist, finder appen selv det vers, du læser, i hele Koranen. Er teksten skjult, bliver den i verset, også når du laver en fejl. Glemmer du op til 5 ord, bliver de røde, og appen følger med videre.</li>
   </ol>
   <h4>Farverne</h4>
   <ul class="cl">
@@ -292,8 +293,8 @@ dialog#aiN{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max
 </div>
 
 <script src="ort/ort.wasm.min.js"></script>
-<script src="core.js?v=9"></script>
-<script src="track.js?v=9"></script>
+<script src="core.js?v=10"></script>
+<script src="track.js?v=10"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -528,7 +529,7 @@ function loadModel() {
     };
     let w = null;
     try { // helst i baggrunden (Web Worker), så siden ikke fryser. Virker det ikke (fx på nogle iPhones), køres modellen på siden
-      w = new Worker('hear-worker.js?v=9'); let n = 0; const waits = {};
+      w = new Worker('hear-worker.js?v=10'); let n = 0; const waits = {};
       const failAll = err => { for (const k in waits) { const f = waits[k]; delete waits[k]; f({ err }); } };
       w.onmessage = e => { const f = waits[e.data.id]; delete waits[e.data.id]; if (f) f(e.data); };
       w.onerror = e => { e.preventDefault && e.preventDefault(); failAll(e.message || 'worker'); };
@@ -563,9 +564,10 @@ async function toMono16k(buf) {
 }
 // ---------- sporing: hvor er læseren, og hvilke ord er læst rigtigt (track.js) ----------
 let trk = null, hearFn = null, modelNote = '', MUSH = null;
-function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], near, mode, id: cur, tempo, ...strictO() }); }
-// vers i samme surah, som læseren kan være hoppet til (højst 60 vers væk)
-function near(id) { const su = suOf(id), o = []; for (let v = Math.max(CUM[su] + 1, id - 60); v <= Math.min(CUM[su + 1], id + 60); v++) o.push(v); return o; }
+function newTracker() { trk = new Track.Tracker({ refOf, hear: async a => { await loadModel(); return hearFn(a); }, maxId: CUM[114], index: () => hide ? null : IDX, mode, id: cur, tempo, ...strictO() }); }
+// Er teksten vist, finder appen det vers, der læses, i hele Koranen (alle.txt: alle vers som lyde). Er den skjult, hopper den ikke.
+let IDX = null, idxP = null;
+function loadIndex() { if (!hide && !idxP) idxP = fetch('alle.txt?v=1').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => { IDX = new Track.Index(t); }).catch(e => { console.warn(e); idxP = null; }); return idxP; }
 // resultaterne gemmes på telefonen, så farverne er der stadig, når siden åbnes igen
 const resKey = () => 'res_' + mode;
 function saveRes() {
@@ -635,7 +637,7 @@ function onBlock(d) {
   else if (vad.on && trk.now() - lastStep >= 0.6) schedule(false);
 }
 async function start() {
-  loadModel();
+  loadModel(); loadIndex();
   try {
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); // rå lyd: telefonens støjfilter forvrænger udtalen
@@ -691,7 +693,7 @@ $('file').onchange = async () => {
     if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
     const a = await toMono16k(await AC.decodeAudioData(await f.arrayBuffer()));
     if (!trk) newTracker();
-    trk.mode = mode; trk.begin(cur); syncRes(); st('Tjekker…'); await loadModel();
+    trk.mode = mode; trk.begin(cur); syncRes(); st('Tjekker…'); await loadModel(); await loadIndex();
     const v = new Track.Vad(0.7), CH = 1600; let last = trk.now();
     const evs = [];
     for (let o = 0; o < a.length + 16000; o += CH) {
@@ -708,7 +710,7 @@ $('file').onchange = async () => {
 
 // ---------- kontroller ----------
 function setTj(v, quiet) { tj = v; $('tjB').setAttribute('aria-pressed', v); words.forEach(w => w.h = null); save(); if (!quiet) render(); }
-function setHide(h, quiet) { hide = h; $('mHide').setAttribute('aria-pressed', h); $('mShow').setAttribute('aria-pressed', !h); save(); if (!quiet) render(); }
+function setHide(h, quiet) { hide = h; if (listening) loadIndex(); $('mHide').setAttribute('aria-pressed', h); $('mShow').setAttribute('aria-pressed', !h); save(); if (!quiet) render(); }
 $('tjB').onclick = () => setTj(!tj);
 $('mHide').onclick = () => setHide(true); $('mShow').onclick = () => setHide(false);
 $('strictB').onclick = () => { strict = !strict; $('strictB').setAttribute('aria-pressed', strict); if (trk) Object.assign(trk.o, strictO()); save(); };

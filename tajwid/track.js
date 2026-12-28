@@ -81,12 +81,12 @@ function align(P, H, start, jump) {
   let j = 0; for (let k = 1; k <= n; k++) if (D[m * W + k] <= D[m * W + j]) j = k;
   const cost = D[m * W + j];
   // tilbage gennem stien: segmenter (adskilt af hop) og hvor i det hørte hver fonem-position blev nået
-  const segs = []; let i = m, seg = { p1: j, h1: m, at: new Map() };
+  const segs = []; let i = m, seg = { p1: j, h1: m, at: new Map(), hit: new Set() };
   while (true) {
     const b = B[i * W + j];
     if (b === 4) { seg.p0 = j; seg.h0 = i; seg.kind = 'start'; segs.unshift(seg); break; }
-    if (b === 3) { seg.p0 = j; seg.h0 = i; seg.kind = 'jump'; segs.unshift(seg); j = JS[i * W + j]; seg = { p1: j, h1: i, at: new Map() }; continue; }
-    if (b === 0) { i--; j--; seg.at.set(j, i); } else if (b === 1) i--; else { j--; if (!seg.at.has(j)) seg.at.set(j, i); }
+    if (b === 3) { seg.p0 = j; seg.h0 = i; seg.kind = 'jump'; segs.unshift(seg); j = JS[i * W + j]; seg = { p1: j, h1: i, at: new Map(), hit: new Set() }; continue; }
+    if (b === 0) { i--; j--; seg.at.set(j, i); if (H[i] === P[j]) seg.hit.add(j); } else if (b === 1) i--; else { j--; if (!seg.at.has(j)) seg.at.set(j, i); }
   }
   return { segs, cost };
 }
@@ -111,6 +111,63 @@ function matchFrom(P, H, anyStart = false) {
   return { score: a[j], h0: s0[j], n: j };
 }
 
+// ---------- hele Koranen ----------
+// Finder det sted, der læses. text: ét vers pr. linje, ét tegn pr. lyd (ens lyde i træk er slået sammen, så længden ikke betyder noget)
+const G = 4, HB = 1 << 18;
+class Index {
+  constructor(text) {
+    const v = text.trimEnd().split('\n'); this.off = new Int32Array(v.length + 1);
+    v.forEach((x, i) => { this.off[i + 1] = this.off[i] + x.length; });
+    const n = this.off[v.length], T = this.T = new Uint8Array(n); let o = 0;
+    for (const x of v) for (let k = 0; k < x.length; k++) T[o++] = x.charCodeAt(k) - 48;
+    this.head = new Int32Array(HB).fill(-1); this.nx = new Int32Array(n);
+    for (let i = 0; i + G <= n; i++) { const h = Index.key(T, i); this.nx[i] = this.head[h]; this.head[h] = i; }
+  }
+  static key(a, i) { return ((a[i] * 74088 + a[i + 1] * 1764 + a[i + 2] * 42 + a[i + 3]) * 40503 >>> 0) % HB; }
+  static fold(H) { const c = [], at = []; H.forEach((p, i) => { if (p !== H[i - 1]) { c.push(C.PHONEMES.indexOf(p) + 1); at.push(i); } }); return { c, at }; }
+  unfold(P, k) { return Index.fold(P).at[k] ?? 0; } // plads i versets fonemer
+  verse(p) { let a = 0, b = this.off.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (this.off[m] <= p) a = m; else b = m; } return a; } // 0-baseret
+  // bedste sammenhængende match mellem det hørte c og stykket P: {score, h0, p0}
+  static local(P, c) {
+    const n = P.length; let a = new Float64Array(n + 1), sh = new Int32Array(n + 1), sp = Int32Array.from({ length: n + 1 }, (_, j) => j), best = { score: 0, h0: 0, p0: 0, p1: 0 };
+    for (let i = 1; i <= c.length; i++) {
+      const b = new Float64Array(n + 1), th = new Int32Array(n + 1), tp = new Int32Array(n + 1); th[0] = i;
+      for (let j = 1; j <= n; j++) {
+        let v = a[j - 1] + (c[i - 1] === P[j - 1] ? 1 : -1.5), h = sh[j - 1], p = sp[j - 1];
+        if (a[j] - 1.5 > v) { v = a[j] - 1.5; h = sh[j]; p = sp[j]; }
+        if (b[j - 1] - 1.5 > v) { v = b[j - 1] - 1.5; h = th[j - 1]; p = tp[j - 1]; }
+        if (v <= 0) { v = 0; h = i; p = j; }
+        b[j] = v; th[j] = h; tp[j] = p; if (v > best.score) best = { score: v, h0: h, p0: p, p1: j };
+      }
+      a = b; sh = th; sp = tp;
+    }
+    return best;
+  }
+  near(P, H) { return Index.local(Index.fold(P).c, Index.fold(H).c).score; }
+  // hvor i Koranen passer slutningen af det hørte bedst? null, hvis det er for kort eller står flere steder (efter en pause vælges det nærmeste)
+  search(H, cur, final) {
+    const { c, at } = Index.fold(H), m = c.length, W = 16, vote = new Map(); if (m < 12) return null;
+    for (let i = 0; i + G <= m; i++) for (let q = this.head[Index.key(c, i)], z = 0; q >= 0 && z < 4000; q = this.nx[q], z++) {
+      if (this.T[q] !== c[i] || this.T[q + 1] !== c[i + 1] || this.T[q + 2] !== c[i + 2] || this.T[q + 3] !== c[i + 3]) continue;
+      const d = Math.floor((q - i + m) / W); vote.set(d, (vote.get(d) || 0) + 1);
+    }
+    const top = [...vote.keys()].map(d => [vote.get(d) + (vote.get(d + 1) || 0), d]).sort((x, y) => y[0] - x[0]).slice(0, 24), found = [];
+    for (const [, d] of top) {
+      const a = Math.max(0, d * W - m - 8), b = Math.min(this.T.length, a + m + 2 * W + 24), r = Index.local(this.T.subarray(a, b), c);
+      if (r.score < 16) continue;
+      let p = a + r.p0, v = this.verse(p), h0 = r.h0; const end = this.off[v + 1];
+      if (end - p < 6 && a + r.p1 - end > 6) { h0 = Math.min(m - 1, h0 + end - p); p = end; v++; } // kun de sidste lyde af verset før
+      if (found.some(x => Math.abs(x.p - p) < 12)) continue;
+      found.push({ id: v + 1, at: p - this.off[v], p, h0: at[h0], score: r.score, rank: r.score + (p - this.off[v] < 3 ? 2 : 0) });
+    }
+    found.sort((x, y) => y.rank - x.rank || Math.abs(x.id - cur) - Math.abs(y.id - cur));
+    const best = found[0]; if (!best) return null;
+    const tie = found.filter(x => x.rank > best.rank - 3);
+    if (tie.length > 1) { if (!final) return null; return tie.filter(x => x.rank > best.rank - 1).sort((x, y) => Math.abs(x.id - cur) - Math.abs(y.id - cur))[0]; }
+    return best;
+  }
+}
+
 // ---------- sporeren ----------
 class Tracker {
   // o: {refOf(id) -> Promise<aya>, hear(audio16k) -> Promise<{heard, probs, times}>, maxId, mode: 'hifz'|'tajwed', tempo: []}
@@ -120,7 +177,7 @@ class Tracker {
     this.setVerse(o.id || 1);
   }
   now() { return this.N / SR; }
-  setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; this.lost = 0; }
+  setVerse(id) { this.passStart = 0; this.cur = id; this.anchor = this.now(); this.wt = []; this.pos = 0; this.next = 0; this.lastFinal = -1; this.lost = 0; this.free = true; this.land = null; }
   // ny oplæsning (der er trykket på mikrofonen)
   begin(id) { this.old = new Set(Object.keys(this.V).map(Number)); this.setVerse(id); this.enter(id); }
   // Læseren går ind i verset. Er det ved at blive øvet (læst før i denne oplæsning, eller for lidt siden uden at være helt grønt),
@@ -182,23 +239,44 @@ class Tracker {
     if (final) this.lastFinal = now;
     return ev;
   }
-  // Det hørte passer ikke med det valgte vers. Er det i virkeligheden begyndelsen af et andet vers i nærheden (man startede forfra,
-  // eller et andet vers var valgt), hoppes der dertil. Kræver et klart match, som er meget bedre end det aktuelle vers.
+  // Det hørte passer ikke med det valgte vers.
+  // - Har man sprunget resten af verset over og læser tydeligt det næste, følges der med.
+  // - Er teksten vist (o.index), findes det læste sted i hele Koranen, også midt i et vers. Er den skjult, hoppes der ikke.
   async find(H, times, final) {
     this.lost++;
-    if (!this.o.near || H.length < 14 || (this.lost < 2 && !final)) return null;
-    const cur = this.cur, long = async id => (await this.full(id)).f.phonemes, here = [];
-    for (const id of [cur - 1, cur, cur + 1]) if (id >= 1 && id <= (this.o.maxId || 6236)) here.push(...await long(id));
-    const own = matchFrom(here, H, true).score; let best = null;
-    for (const id of this.o.near(cur)) {
-      if (id === cur) continue;
-      const P = (await long(id)).slice(), nx = this.o.near(id).includes(id + 1) ? await long(id + 1) : []; P.push(...nx.slice(0, 40));
-      const r = matchFrom(P, H), rank = r.score - Math.abs(id - cur) * 0.01; // ens vers (gentagne vendinger): det nærmeste
-      if (!best || rank > best.rank) best = { ...r, rank, id };
+    if (H.length < 14 || (this.lost < 2 && !final)) return null;
+    const cur = this.cur, last = this.o.maxId || 6236, long = async id => (await this.full(id)).f.phonemes;
+    const land = (id, word, h0) => { // læseren er i vers id ved ord word; det hørte før h0 hører til det gamle sted
+      this.keep(this.verse(cur), times[h0] - 0.35, Infinity);
+      this.cur = id; this.anchor = times[h0] - 0.1; this.wt = []; this.pos = 0; this.next = 0; this.passStart = 0; this.lost = 0; this.free = false; this.land = word;
+      if (id !== cur) this.enter(id);
+      return { ev: { type: 'back', from: cur, to: id, found: true }, rest: h0 };
+    };
+    const here = [...(cur > 1 ? await long(cur - 1) : []), ...await long(cur)];
+    if (cur < last) { // (ens lyde i træk tæller kun én gang)
+      const h = Index.fold(H), n1 = Index.fold(await long(cur + 1)).c, n2 = cur + 1 < last ? Index.fold(await long(cur + 2)).c : [], P = [...n1, ...n2];
+      const hc = Index.fold(here).c, own = h0 => Index.local(hc, h.c.slice(h0)).score, nx = matchFrom(P.slice(0, n1.length + 30), h.c); // own: hvor godt det samme stykke passer der, hvor man er
+      if (nx.score >= 16 && nx.score >= own(nx.h0) + 7) return land(cur + 1, 0, h.at[nx.h0]);
+      // har appen længe ikke kunnet følge med, og læses der nu midt i et af de to næste vers, kommer den med igen
+      if (this.lost >= 6) {
+        const r = Index.local(P, h.c);
+        if (r.score >= 20 && r.score >= own(r.h0) + 8) { const two = r.p0 >= n1.length, id = cur + (two ? 2 : 1), g = (await this.full(id)).f, p = Index.fold(g.phonemes).at[r.p0 - (two ? n1.length : 0)]; return land(id, Math.max(0, g.spans.findIndex(x => x[1] > p)), h.at[r.h0]); }
+      }
     }
-    if (!best || best.score < 12 || best.score < own + 7) return null;
-    this.cur = best.id; this.anchor = times[best.h0] - 0.1; this.wt = []; this.pos = 0; this.next = 0; this.passStart = 0; this.lost = 0; this.enter(best.id);
-    return { ev: { type: 'back', from: cur, to: best.id, found: true }, rest: best.h0 };
+    const ix = this.o.index && this.o.index(); if (!ix) return null;
+    const f = (await this.full(cur)).f, r = ix.search(H, cur, final); if (!r) return null;
+    const g = await this.full(r.id), word = Math.max(0, g.f.spans.findIndex(x => x[1] > ix.unfold(g.f.phonemes, r.at)));
+    let near = here; // hvor godt passer det hørte med der, hvor man er?
+    if (r.id === cur) { const m = this.reach(cur); if (word <= m) return null; near = [...(cur > 1 ? await long(cur - 1) : []), ...f.phonemes.slice(0, f.spans[Math.min(m, f.spans.length - 1)][1])]; }
+    else if (r.id !== cur + 1 && cur < last) near = [...here, ...await long(cur + 1)];
+    return r.score >= ix.near(near, H.slice(r.h0)) + 8 ? land(r.id, word, r.h0) : null;
+  }
+  // sidste ord, man må springe frem til: har man glemt et par ord, følges der med, men et ord som ٱللَّه, der også står
+  // længere fremme i et langt vers, må ikke flytte læseren dertil
+  reach(id) {
+    const V = this.V[id]; let read = Math.max(this.next, this.wt.length ? this.pos + 1 : this.pos);
+    if (V) { let k = 0; while (V.w[k]) k++; read = Math.max(read, k); }
+    return read + AHEAD;
   }
   // justér et stykke hørt lyd mod versene omkring det aktuelle. Giver {ev, rest} når verset skifter (rest = hvor i H det nye vers begynder)
   async process(H, probs, times, final, t0) {
@@ -209,6 +287,8 @@ class Tracker {
     secs.push({ id, role: 'cur', ...(await this.full(id)) });
     if (id < maxId) { const nx = await this.full(id + 1); secs.push({ id: id + 1, role: 'next', aya: nx.aya, f: nx.f, cut: nx.f.spans[Math.min(2, nx.f.spans.length - 1)][1] }); }
     const P = [], start = [], jump = [], INF = 1e9;
+    const at = this.land, fresh = this.free && !this.next; // fresh: lige valgt eller startet, og intet ord er bedømt endnu; så må man begynde midt i verset (se far)
+    const reach = Math.max(this.reach(id), at == null ? 0 : at + 1), read = reach - AHEAD;
     let off = 0;
     const e0 = this.posAt(t0);
     for (const s of secs) {
@@ -221,7 +301,7 @@ class Tracker {
       const sp = s.f.spans;
       if (s.role === 'prev') { start[s.off] = 14 + 6 * s.d; jump[s.off] = 22 + 6 * s.d; } // det nærmeste vers foretrækkes
       if (s.role === 'cur') {
-        sp.forEach(([a], k) => { start[s.off + a] = 24; jump[s.off + a] = 24; });
+        sp.forEach(([a], k) => { if (fresh || k <= reach) start[s.off + a] = at != null && Math.abs(k - at) <= 1 ? 6 : 24; jump[s.off + a] = 24; }); // (jump går kun tilbage)
         start[s.off] = Math.min(start[s.off], 6); jump[s.off] = 16;
         const lo = sp[Math.max(0, e0 - 1)][0], hi = sp[Math.min(sp.length - 1, e0 + 2)][1];
         for (let j = lo; j <= hi; j++) start[s.off + j] = 0;
@@ -242,6 +322,8 @@ class Tracker {
     if (S.role === 'prev') {
       // læser et tidligere vers igen
       if (L.p1 - L.p0 < 10 || L.p0 !== S.off || L.p1 - S.off < S.f.spans[Math.min(1, S.f.spans.length - 1)][1]) return null;
+      { const Pp = P.slice(L.p0, L.p1), Hh = H.slice(L.h0, L.h1), len = Math.max(Pp.length, Hh.length); if (len < 14 || C.distance(Pp, Hh) > 0.25 * len) return null;
+        const h = Index.fold(Hh).c, own = Index.local(Index.fold(cs.f.phonemes).c, h).score; if (own > Index.local(Index.fold(Pp).c, h).score - 3) return null; } // kun når det tydeligt er det vers, der læses igen
       const from = id; this.passStart = 0; this.cur = S.id; this.anchor = times[L.h0] - 0.1; this.wt = []; this.pos = 0; this.next = 0;
       for (const v of [S.id, from]) this.keep(this.verse(v), times[L.h0] - 0.15);
       this.enter(S.id);
@@ -251,8 +333,9 @@ class Tracker {
     // passer det hørte ikke godt nok til verset (fx et andet vers, eller noget helt andet), bedømmes intet
     { const Pp = P.slice(L.p0, L.p1), Hh = H.slice(L.h0, L.h1), d = C.distance(Pp, Hh), len = Math.max(Pp.length, Hh.length);
       const expected = L.kind === 'start' && start[L.p0] === 0 && L.h0 < 4;
-      const stray = this.next === 0 && !this.wt.length && L.p0 > cs.off && Pp.length < 8; // et par lyde midt i et vers, der ikke er begyndt på: støj eller en bemærkning, ikke oplæsning
-      if (len < 4 || d > 0.35 * len || stray || (!expected && Pp.length < 10)) { this.dbg = (this.dbg || '') + ' usikker'; return null; } }
+      const stray = this.next === 0 && !this.wt.length && at == null && L.p0 > cs.off && Pp.length < 8; // et par lyde midt i et vers, der ikke er begyndt på: støj eller en bemærkning, ikke oplæsning
+      const far = fresh && L.p0 > cs.off && L.p0 >= cs.off + (cs.f.spans[reach + 1] || [INF])[0]; // begynder midt i et vers: kræver et længere, tydeligt stykke
+      if (len < 4 || d > 0.35 * len || stray || (!expected && Pp.length < 10) || (far && (Pp.length < 18 || d > 0.25 * len))) { this.dbg = (this.dbg || '') + ' usikker'; return null; } }
     const sp = cs.f.spans, nW = sp.length, aya = cs.aya;
     const loc = p => p - cs.off;
     const mid = k => (times[k - 1] + times[k]) / 2, tA = L.h0 > 0 ? mid(L.h0) : Math.max(Math.min(t0, times[0] - 0.06), times[0] - 0.4);
@@ -260,6 +343,13 @@ class Tracker {
     const p0 = loc(L.p0), s = wordAt(p0), atStart = sp[s][0] === p0;
     const sJ = atStart ? s : s + 1;
     // tilbage: et hop i det hørte, eller vinduet begynder et sted, der ikke passer med, hvor man var på det tidspunkt
+    { // heller ikke midt i det hørte må der mangle mere end AHEAD ord i træk
+      const e = wordAt(Math.max(0, Math.min(loc(L.p1), cs.len) - 1)), said = k => { let n = 0; for (let j = sp[k][0]; j < sp[k][1]; j++) if (L.hit.has(cs.off + j)) n++; return n >= 0.5 * (sp[k][1] - sp[k][0]); };
+      const any = fresh || at != null; let gap = any ? 0 : Math.max(0, s - read);
+      for (let k = Math.max(s, any ? 0 : read); k <= e && gap <= AHEAD; k++) gap = said(k) ? 0 : gap + 1;
+      if (gap > AHEAD) { this.dbg += ' for langt'; return null; } }
+    this.land = null;
+    if (at != null || (fresh && s > reach)) this.passStart = s; // ordene før er ikke læst denne gang og tæller ikke som fejl
     const back = s < this.pos - 1 && (L.kind === 'jump' || (L.h0 >= 4 && this.posAt(times[L.h0]) >= s + 2) || (L.h0 < 4 && start[L.p0] > 0));
     const V = this.verse(id);
     if (back) {
@@ -280,7 +370,7 @@ class Tracker {
       this.judge(id, s, sJ, nW - 1, H.slice(L.h0, hN), probs.slice(L.h0, hN), times.slice(L.h0, hN + 1), true, false, tOf, nW - 1, [tA, hN < H.length ? mid(hN) : Infinity]);
       this.missed(id, this.passStart || 0, nW);
       this.passStart = 0;
-      this.cur = id + 1; this.anchor = times[hN] - 0.1; this.wt = []; this.pos = 0; this.next = 0; this.enter(this.cur);
+      this.cur = id + 1; this.anchor = times[hN] - 0.1; this.wt = []; this.pos = 0; this.next = 0; this.free = false; this.enter(this.cur);
       return { ev: { type: 'advance', from: id, to: id + 1 }, rest: hN };
     }
     const p1 = Math.min(loc(L.p1), cs.len), e = Math.max(s, wordAt(Math.max(0, p1 - 1)));
@@ -296,20 +386,22 @@ class Tracker {
       if (ha != null) { const Pp = P.slice(pa, L.p1), Hh = H.slice(ha, L.h1); if (C.distance(Pp, Hh) > 0.45 * Math.max(Pp.length, Hh.length)) eJ = e - 2; }
     }
     // ord før dem, der nu bedømmes, som aldrig blev hørt rigtigt (sprunget over eller sagt forkert), tæller som fejl
-    if (eJ >= sJ) this.missed(id, this.passStart || 0, sJ);
+    if (eJ >= sJ) this.missed(id, this.passStart || 0, sJ, tOf(sJ) - 0.2);
     if (eJ >= sJ) this.next = Math.max(this.next, eJ + 1); // markeringen går kun frem (undtagen når man går tilbage)
     if (eJ >= sJ) this.judge(id, s, sJ, eJ, H.slice(L.h0), probs.slice(L.h0), times.slice(L.h0), final, final && eJ === e, tOf, e, [tA, Infinity]);
     if (ends) {
       this.missed(id, this.passStart || 0, nW);
-      this.passStart = 0; this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.at; /* ikke now(): det, der er sagt, mens modellen regnede, hører til næste vers */ this.wt = []; this.pos = 0; this.next = 0; if (this.cur !== id) this.enter(this.cur);
+      this.passStart = 0; this.cur = id + 1 <= maxId ? id + 1 : id; this.anchor = this.at; /* ikke now(): det, der er sagt, mens modellen regnede, hører til næste vers */ this.wt = []; this.pos = 0; this.next = 0; this.free = false; if (this.cur !== id) this.enter(this.cur);
       return { ev: { type: 'advance', from: id, to: this.cur, done: true }, rest: null };
     }
     return { ev: { type: 'pos', id, word: e, from: s }, rest: null };
   }
-  missed(id, a, b) {
+  missed(id, a, b, t) { // t: lige før ordet efter blev sagt
     const V = this.verse(id), aya = this.cache[id].aya;
-    for (let k = a; k < b; k++) if (!V.passed.has(k) && !V.w[k])
+    for (let k = a; k < b; k++) if (!V.passed.has(k) && !V.w[k]) {
+      if (t != null) V.t[k] = t;
       V.w[k] = { word: aya.w[k], index: k, stop: false, ok: false, madd: [], notes: [{ rule: 'word', severity: 'jali', expected: '', heard: '', pos: null, msg: { da: 'Ordet blev ikke hørt rigtigt.', ar: 'لم تُسمع الكلمة بشكل صحيح' } }] };
+    }
   }
   // bedøm ordene sJ..eJ (ord s er med i referencen, men kan være halvt hørt). pausal: læseren stoppede efter eJ
   judge(id, s, sJ, eJ, H, probs, times, final, pausal, tOf, eR = eJ, span = null) { // eR: sidste ord i referencen (det ord, man er i gang med)
@@ -389,6 +481,7 @@ function stopVowel(word, H, probs) {
   }
   return null;
 }
+const AHEAD = 5; // så mange glemte ord må der springes over i et vers
 const PRACTICE = 30 * 60 * 1000; // så længe huskes de grønne ord i et vers, der ikke er helt grønt, når man starter en ny optagelse
 const EV_MAX = 6; // så ét vindue ikke kan afgøre det alene
 const HIFZ_MINJ = 0.7; // hifz: en tydelig ordfejl tæller, også når modellen ikke er helt sikker på nabo-lydene
@@ -404,6 +497,6 @@ function hifzErr(n, atStop) {
   return true;
 }
 
-const api = { Resampler, Vad, Tracker, align, matchFrom, hifzErr };
+const api = { Resampler, Vad, Tracker, Index, align, matchFrom, hifzErr };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Track = api;
 })(typeof self !== 'undefined' ? self : this);
